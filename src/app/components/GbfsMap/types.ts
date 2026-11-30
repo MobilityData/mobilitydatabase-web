@@ -11,6 +11,8 @@ export interface GbfsPopupData {
   longitude: number;
   latitude: number;
   items: GbfsPopupItem[];
+  /** Open with the errors showing, e.g. after "See on map". */
+  focus?: 'errors';
 }
 
 export interface MapErrorDetails {

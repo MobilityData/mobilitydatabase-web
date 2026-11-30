@@ -1,22 +1,13 @@
 'use client';
 
-import React from 'react';
-import {
-  Box,
-  Typography,
-  FormGroup,
-  FormControlLabel,
-  Checkbox,
-  Divider,
-  IconButton,
-  useTheme,
-} from '@mui/material';
-import { FilterList, Close as CloseIcon } from '@mui/icons-material';
+import React, { useMemo } from 'react';
+import { Box, IconButton, Tooltip } from '@mui/material';
+import { Close as CloseIcon } from '@mui/icons-material';
 import { useTranslations } from 'next-intl';
-import {
-  STATION_COLORS,
-  VEHICLE_FORM_FACTOR_COLORS,
-} from '../GbfsVisualizationMap.layers';
+import NestedCheckboxList, {
+  type CheckboxStructure,
+} from '../NestedCheckboxList';
+import { SearchHeader } from '../../styles/Filters.styles';
 
 // ─── Filter State Types ──────────────────────────────────────────────────────
 
@@ -38,6 +29,8 @@ export const defaultFilters: GbfsMapFilters = {
   vehicleFormFactors: {
     bicycle: true,
     scooter: true,
+    scooter_standing: true,
+    scooter_seated: true,
     car: true,
     moped: true,
     cargo_bicycle: true,
@@ -45,6 +38,11 @@ export const defaultFilters: GbfsMapFilters = {
   },
   showGeofencing: true,
   showErrors: true,
+};
+
+const formFactorLabel = (ff: string): string => {
+  const words = ff.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -62,6 +60,10 @@ interface GbfsMapFilterPanelProps {
   onClose: () => void;
 }
 
+/**
+ * The map's filters, styled like the feed detail page's full map: underlined
+ * section headings over a checkbox list.
+ */
 export function GbfsMapFilterPanel({
   filters,
   onFiltersChange,
@@ -75,265 +77,166 @@ export function GbfsMapFilterPanel({
   onClose,
 }: GbfsMapFilterPanelProps): React.ReactElement {
   const t = useTranslations('gbfsMap');
-  const theme = useTheme();
 
   const update = (partial: Partial<GbfsMapFilters>): void => {
     onFiltersChange({ ...filters, ...partial });
   };
 
+  const stationItems = useMemo<CheckboxStructure[]>(
+    () => [
+      ...(hasPhysicalStations
+        ? [
+            {
+              title: t('dockingStations'),
+              type: 'checkbox' as const,
+              checked: filters.showStations && filters.showPhysicalStations,
+              props: { key: 'physical' },
+            },
+          ]
+        : []),
+      ...(hasVirtualStations
+        ? [
+            {
+              title: t('virtualStations'),
+              type: 'checkbox' as const,
+              checked: filters.showStations && filters.showVirtualStations,
+              props: { key: 'virtual' },
+            },
+          ]
+        : []),
+    ],
+    [filters, hasPhysicalStations, hasVirtualStations, t],
+  );
+
+  const vehicleItems = useMemo<CheckboxStructure[]>(
+    () =>
+      availableFormFactors.map((ff) => ({
+        title: formFactorLabel(ff),
+        type: 'checkbox' as const,
+        // A form factor the filters don't know yet is shown, not hidden.
+        checked:
+          filters.showVehicles && filters.vehicleFormFactors[ff] !== false,
+        props: { key: ff },
+      })),
+    [filters, availableFormFactors],
+  );
+
+  const geofencingItems = useMemo<CheckboxStructure[]>(
+    () => [
+      {
+        title: t('geofencingZones'),
+        type: 'checkbox',
+        checked: filters.showGeofencing,
+      },
+    ],
+    [filters.showGeofencing, t],
+  );
+
+  const errorItems = useMemo<CheckboxStructure[]>(
+    () => [
+      {
+        title: t('errorLocations'),
+        type: 'checkbox',
+        checked: filters.showErrors,
+      },
+    ],
+    [filters.showErrors, t],
+  );
+
   return (
     <Box
       sx={{
-        width: { xs: '100%', md: '260px' },
-        p: 2,
-        backgroundColor: theme.vars.palette.background.paper,
-        borderRadius: 1,
-        overflowY: 'auto',
+        width: { xs: '100%', md: 280 },
         height: '100%',
         boxSizing: 'border-box',
+        overflowY: 'auto',
+        px: 2,
+        pb: 2,
+        backgroundColor: 'background.paper',
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 1,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <FilterList fontSize='small' />
-          <Typography variant='subtitle2' fontWeight={700}>
-            {t('filters')}
-          </Typography>
-        </Box>
-        <IconButton
-          size='small'
-          onClick={onClose}
-          sx={{ display: { md: 'none' } }}
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 1 }}>
+        <Tooltip
+          title={t('hideFilters')}
+          placement='left'
+          // Inside the map, so it shows in full screen too.
+          slotProps={{ popper: { disablePortal: true } }}
         >
-          <CloseIcon fontSize='small' />
-        </IconButton>
+          <IconButton
+            size='small'
+            onClick={onClose}
+            aria-label={t('hideFilters')}
+          >
+            <CloseIcon fontSize='small' />
+          </IconButton>
+        </Tooltip>
       </Box>
 
-      {/* Stations */}
-      {hasStations && (
-        <>
-          <Typography
-            variant='caption'
-            fontWeight={700}
-            color='text.secondary'
-            sx={{ mt: 1 }}
-          >
-            {t('stations')}
-          </Typography>
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size='small'
-                  checked={filters.showStations}
-                  onChange={(e) => {
-                    update({ showStations: e.target.checked });
-                  }}
-                />
-              }
-              label={
-                <Typography variant='caption'>{t('showStations')}</Typography>
-              }
-            />
-            {filters.showStations && (hasPhysicalStations || hasVirtualStations) && (
-              <Box sx={{ pl: 2 }}>
-                {hasPhysicalStations && (
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size='small'
-                        checked={filters.showPhysicalStations}
-                        onChange={(e) => {
-                          update({ showPhysicalStations: e.target.checked });
-                        }}
-                      />
-                    }
-                    label={
-                      <Box
-                        sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
-                      >
-                        <Box
-                          sx={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: '50%',
-                            backgroundColor: STATION_COLORS.physical,
-                          }}
-                        />
-                        <Typography variant='caption'>
-                          {t('physicalStation')}
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                )}
-                {hasVirtualStations && (
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size='small'
-                        checked={filters.showVirtualStations}
-                        onChange={(e) => {
-                          update({ showVirtualStations: e.target.checked });
-                        }}
-                      />
-                    }
-                    label={
-                      <Box
-                        sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
-                      >
-                        <Box
-                          sx={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: '50%',
-                            backgroundColor: STATION_COLORS.virtual,
-                          }}
-                        />
-                        <Typography variant='caption'>
-                          {t('virtualStation')}
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                )}
-              </Box>
-            )}
-          </FormGroup>
-          <Divider sx={{ my: 1 }} />
-        </>
-      )}
-
-      {/* Vehicles */}
-      {hasVehicles && (
-        <>
-          <Typography variant='caption' fontWeight={700} color='text.secondary'>
-            {t('vehicles')}
-          </Typography>
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size='small'
-                  checked={filters.showVehicles}
-                  onChange={(e) => {
-                    update({ showVehicles: e.target.checked });
-                  }}
-                />
-              }
-              label={
-                <Typography variant='caption'>{t('showVehicles')}</Typography>
-              }
-            />
-            {filters.showVehicles && (
-              <Box sx={{ pl: 2 }}>
-                {availableFormFactors.map((ff) => (
-                  <FormControlLabel
-                    key={ff}
-                    control={
-                      <Checkbox
-                        size='small'
-                        checked={filters.vehicleFormFactors[ff]}
-                        onChange={(e) => {
-                          update({
-                            vehicleFormFactors: {
-                              ...filters.vehicleFormFactors,
-                              [ff]: e.target.checked,
-                            },
-                          });
-                        }}
-                      />
-                    }
-                    label={
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 0.5,
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: '50%',
-                            backgroundColor:
-                              VEHICLE_FORM_FACTOR_COLORS[ff] ??
-                              VEHICLE_FORM_FACTOR_COLORS.other,
-                          }}
-                        />
-                        <Typography
-                          variant='caption'
-                          sx={{ textTransform: 'capitalize' }}
-                        >
-                          {ff.replace(/_/g, ' ')}
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                ))}
-              </Box>
-            )}
-          </FormGroup>
-          <Divider sx={{ my: 1 }} />
-        </>
-      )}
-
-      {/* Geofencing */}
-      {hasGeofencing && (
-        <>
-          <Typography variant='caption' fontWeight={700} color='text.secondary'>
-            {t('geofencing')}
-          </Typography>
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size='small'
-                  checked={filters.showGeofencing}
-                  onChange={(e) => {
-                    update({ showGeofencing: e.target.checked });
-                  }}
-                />
-              }
-              label={
-                <Typography variant='caption'>{t('showGeofencing')}</Typography>
-              }
-            />
-          </FormGroup>
-          <Divider sx={{ my: 1 }} />
-        </>
-      )}
-
-      {/* Errors */}
+      {/* Errors first: this map is mostly read for its validation. */}
       {hasErrors && (
         <>
-          <Typography variant='caption' fontWeight={700} color='text.secondary'>
+          <SearchHeader variant='h6' className='no-collapse'>
             {t('validationErrors')}
-          </Typography>
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size='small'
-                  checked={filters.showErrors}
-                  onChange={(e) => {
-                    update({ showErrors: e.target.checked });
-                  }}
-                />
+          </SearchHeader>
+          <NestedCheckboxList
+            checkboxData={errorItems}
+            onCheckboxChange={(items) => {
+              update({ showErrors: items[0]?.checked ?? true });
+            }}
+          />
+        </>
+      )}
+
+      {hasStations && stationItems.length > 0 && (
+        <>
+          <SearchHeader variant='h6' className='no-collapse'>
+            {t('stations')}
+          </SearchHeader>
+          <NestedCheckboxList
+            checkboxData={stationItems}
+            onCheckboxChange={(items) => {
+              const on = (key: string): boolean =>
+                items.find((i) => i.props?.key === key)?.checked ?? true;
+              update({
+                showStations: true,
+                showPhysicalStations: on('physical'),
+                showVirtualStations: on('virtual'),
+              });
+            }}
+          />
+        </>
+      )}
+
+      {hasVehicles && vehicleItems.length > 0 && (
+        <>
+          <SearchHeader variant='h6' className='no-collapse'>
+            {t('vehicles')}
+          </SearchHeader>
+          <NestedCheckboxList
+            checkboxData={vehicleItems}
+            onCheckboxChange={(items) => {
+              const next = { ...filters.vehicleFormFactors };
+              for (const item of items) {
+                const key = item.props?.key;
+                if (key != null) next[key] = item.checked;
               }
-              label={
-                <Typography variant='caption'>{t('showErrors')}</Typography>
-              }
-            />
-          </FormGroup>
+              update({ showVehicles: true, vehicleFormFactors: next });
+            }}
+          />
+        </>
+      )}
+
+      {hasGeofencing && (
+        <>
+          <SearchHeader variant='h6' className='no-collapse'>
+            {t('geofencing')}
+          </SearchHeader>
+          <NestedCheckboxList
+            checkboxData={geofencingItems}
+            onCheckboxChange={(items) => {
+              update({ showGeofencing: items[0]?.checked ?? true });
+            }}
+          />
         </>
       )}
     </Box>

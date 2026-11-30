@@ -23,8 +23,11 @@ function* runValidation(
     });
     if (!response.ok) {
       const text: string = yield response.text();
+      const status = [response.status, response.statusText]
+        .filter((s) => s !== '')
+        .join(' ');
       throw new Error(
-        `Validator error ${response.status}: ${response.statusText} - ${text}`,
+        `Validator error ${status}${text !== '' ? `: ${text}` : ''}`,
       );
     }
     const data: components['schemas']['ValidationResult'] =

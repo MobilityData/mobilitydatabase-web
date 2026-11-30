@@ -1,14 +1,34 @@
-import { CheckCircle, ReportOutlined } from '@mui/icons-material';
+'use client';
+
+import {
+  CheckCircle,
+  ChevronLeft,
+  Close,
+  Fullscreen,
+  Map as MapIcon,
+  OpenInNew,
+  Refresh,
+  ReportOutlined,
+  Search,
+  Share,
+  WarningAmberOutlined,
+} from '@mui/icons-material';
 import {
   Box,
-  Container,
-  Typography,
+  Button,
   Chip,
-  Tooltip,
-  useTheme,
-  Skeleton,
+  Collapse,
+  Container,
+  Dialog,
+  IconButton,
   LinearProgress,
+  Skeleton,
+  Tooltip,
+  Typography,
 } from '@mui/material';
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import {
   type ReactElement,
   useCallback,
@@ -17,29 +37,33 @@ import {
   useRef,
   useState,
 } from 'react';
-import dynamic from 'next/dynamic';
-import GbfsFeedSearchInput from './GbfsFeedSearchInput';
-import { gbfsValidatorHeroBg } from './ValidationReport.styles';
-import ValidationReport from './ValidationReport';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { useRouter } from '../../../i18n/navigation';
+import type {
+  GbfsMapHandle,
+  MapErrorDetails,
+} from '../../components/GbfsMap/GbfsVisualizationMap';
+import SectionContainer from '../../components/SectionContainer';
+import { useGbfsAuth } from '../../context/GbfsAuthProvider';
 import { validateStart } from '../../store/gbfs-validator-reducer';
-import { useRouter, useSearchParams } from 'next/navigation';
 import {
   selectGbfsValidationError,
   selectGbfsValidationLoading,
   selectGbfsValidationResult,
 } from '../../store/gbfs-validator-selectors';
-import { useGbfsAuth } from '../../context/GbfsAuthProvider';
-import { ValidationErrorAlert } from './ValidationErrorAlert';
-import { groupErrorsByFile } from './errorGrouping';
-import { useGbfsFeedData } from './hooks/useGbfsFeedData';
 import { ErrorDetailsDialog } from './components/ErrorDetailsDialog';
-import type {
-  MapErrorDetails,
-  GbfsMapHandle,
-} from '../../components/GbfsMap/GbfsVisualizationMap';
+import { ShareReportDialog } from './components/ShareReportDialog';
+import { GbfsValidateForm } from './GbfsValidateForm';
+import { useGbfsFeedData } from './hooks/useGbfsFeedData';
+import { groupPathOf, readErrorLink, replaceErrorLink } from './errorLink';
 import { getErrorLocation } from './mapErrorOverlay';
-import type { FileError } from './ValidationReport';
+import ValidationResults, { type ErrorTarget } from './ValidationResults';
+import { ValidationErrorAlert } from './ValidationErrorAlert';
+import {
+  feedDisplayName,
+  summarizeValidation,
+  type ValidationSummary,
+} from './validationSummary';
 
 const GbfsVisualizationMap = dynamic(
   async () =>
@@ -48,21 +72,120 @@ const GbfsVisualizationMap = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <Skeleton variant='rectangular' height={500} />,
+    loading: () => <Skeleton variant='rectangular' height='100%' />,
   },
 );
 
+// A freshly mounted map fits itself to the feed's bounds once its data loads;
+// a flyTo issued before that would be overridden, so wait this long first.
+const MAP_SETTLE_MS = 900;
+// Let the map section start unfolding before scrolling to it.
+const MAP_REVEAL_SCROLL_DELAY_MS = 120;
+
+/** Make the address bar point at one error occurrence (see errorLink.ts). */
+function linkToError(
+  { fileName, error }: Pick<ErrorTarget, 'fileName' | 'error'>,
+  map: boolean,
+): void {
+  const path = error.instancePath ?? '';
+  replaceErrorLink({
+    file: fileName,
+    group: groupPathOf(path),
+    error: path,
+    map,
+  });
+}
+
+const countLabel = (n: number, noun: string): string =>
+  `${n.toLocaleString('en')} ${noun}${n === 1 ? '' : 's'}`;
+
+function StatusChips({
+  summary,
+  loading,
+}: {
+  summary: ValidationSummary;
+  loading: boolean;
+}): ReactElement {
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+        {[110, 130, 150, 120].map((w) => (
+          <Skeleton key={w} variant='rounded' width={w} height={32} />
+        ))}
+      </Box>
+    );
+  }
+  return (
+    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      <Tooltip title='GBFS version of the feed' placement='top'>
+        <Chip
+          variant='outlined'
+          color='primary'
+          label={`GBFS ${summary.gbfsVersion}`}
+        />
+      </Tooltip>
+      {summary.isValidFeed ? (
+        <Chip color='success' icon={<CheckCircle />} label='Valid feed' />
+      ) : (
+        <>
+          <Tooltip
+            title='This feed contains errors and does not fully comply with the GBFS specification.'
+            placement='top'
+          >
+            <Chip
+              color='error'
+              icon={<ReportOutlined />}
+              label='Invalid feed'
+            />
+          </Tooltip>
+          {/* Only system errors (e.g. a file that can't be fetched): no
+              zero-count chips. */}
+          {summary.numberOfErrors > 0 && (
+            <>
+              <Chip
+                variant='outlined'
+                color='error'
+                label={countLabel(summary.uniqueErrorCount, 'unique error')}
+              />
+              <Chip
+                variant='outlined'
+                color='error'
+                label={countLabel(summary.numberOfErrors, 'total error')}
+              />
+            </>
+          )}
+          {summary.numberOfSystemErrors > 0 && (
+            <Chip
+              variant='outlined'
+              color='warning'
+              icon={<WarningAmberOutlined />}
+              label={countLabel(summary.numberOfSystemErrors, 'system error')}
+            />
+          )}
+        </>
+      )}
+    </Box>
+  );
+}
+
 export default function ValidationState(): ReactElement {
-  const theme = useTheme();
   const router = useRouter();
+  const t = useTranslations('common');
   const searchParams = useSearchParams();
-  const [longLoadingState, setLongLoadingState] = useState(false);
+  const dispatch = useDispatch();
   const { auth } = useGbfsAuth();
   const loadingState = useSelector(selectGbfsValidationLoading);
   const validationResult = useSelector(selectGbfsValidationResult);
   const validationError = useSelector(selectGbfsValidationError);
-  const dispatch = useDispatch();
   const feedUrl = searchParams.get('AutoDiscoveryUrl');
+  const [longLoadingState, setLongLoadingState] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // The link is taken when Share is clicked, so it includes the open error.
+  const [share, setShare] = useState<{
+    url: string;
+    what: 'report' | 'error';
+  } | null>(null);
   const {
     feedData,
     loading: mapLoading,
@@ -70,88 +193,16 @@ export default function ValidationState(): ReactElement {
     refresh: refreshMapData,
   } = useGbfsFeedData(feedUrl);
 
-  // Error details dialog triggered from map popup
-  const [mapErrorDialogOpen, setMapErrorDialogOpen] = useState(false);
-  const [mapErrorDetails, setMapErrorDetails] =
-    useState<MapErrorDetails | null>(null);
-
-  // Refs for "See on Map" feature
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapHandleRef = useRef<GbfsMapHandle>(null);
-
-  const handleViewError = useCallback((details: MapErrorDetails) => {
-    setMapErrorDetails(details);
-    setMapErrorDialogOpen(true);
-  }, []);
-
-  const handleSeeOnMap = useCallback(
-    (fileName: string, fileUrl: string | undefined, error: FileError) => {
-      if (feedData == null) return;
-      const loc = getErrorLocation(
-        error.instancePath ?? '',
-        fileName,
-        feedData,
-      );
-      if (loc == null) return;
-
-      // Scroll map into view
-      mapContainerRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-
-      // Fly to error location and open popup after scroll settles
-      setTimeout(() => {
-        mapHandleRef.current?.flyToError(loc.lat, loc.lon, {
-          keyword: error.keyword ?? '',
-          message: error.message ?? '',
-          instancePath: error.instancePath ?? '',
-          fileName,
-          fileUrl,
-        });
-      }, 400);
-    },
-    [feedData],
+  const hasValidationError = validationError != null && validationError !== '';
+  const showSummarySkeleton = loadingState || validationResult == null;
+  const files = validationResult?.summary?.files;
+  const validatorVersion = validationResult?.summary?.validatorVersion;
+  const summary = useMemo(
+    () => summarizeValidation(files ?? [], validatorVersion),
+    [files, validatorVersion],
   );
-
-  const {
-    gbfsVersion,
-    numberOfErrors,
-    numberOfSystemErrors,
-    uniqueErrorCount,
-    isValidFeed,
-    validatorVersion,
-  } = useMemo(() => {
-    const files = validationResult?.summary?.files ?? [];
-    const gbfsVersion = files.find((f) => f.version != null)?.version ?? 'N/A';
-    const numberOfErrors = files.reduce(
-      (acc, f) => acc + (f.errors?.length ?? 0),
-      0,
-    );
-    const numberOfSystemErrors = files.reduce(
-      (acc, f) => acc + (f.systemErrors?.length ?? 0),
-      0,
-    );
-    const totalErrors = numberOfErrors + numberOfSystemErrors;
-    const uniqueErrorCount = groupErrorsByFile(files).reduce(
-      (acc, f) => acc + f.groups.length,
-      0,
-    );
-    const isValidFeed = totalErrors === 0;
-    const validatorVersion =
-      validationResult?.summary?.validatorVersion ?? 'N/A';
-    return {
-      gbfsVersion,
-      numberOfErrors,
-      numberOfSystemErrors,
-      uniqueErrorCount,
-      isValidFeed,
-      validatorVersion,
-    };
-  }, [
-    validationResult?.summary?.files,
-    validationResult?.summary?.validatorVersion,
-  ]);
+  const feedName = feedDisplayName(feedData, feedUrl ?? '');
+  const operator = feedData?.systemInfo?.operator;
 
   const triggerDataFetch = (): void => {
     if (feedUrl !== null && feedUrl !== '') {
@@ -162,182 +213,423 @@ export default function ValidationState(): ReactElement {
   };
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    if (loadingState) {
-      timer = setTimeout(() => {
-        setLongLoadingState(true);
-      }, 5000);
-    } else {
-      setLongLoadingState(false);
-    }
-
-    return () => {
-      // cleanup timer on unmount or when loadingState changes
-      if (timer != null) {
-        clearTimeout(timer);
-      }
-    };
-  }, [loadingState]);
-
-  useEffect(() => {
     triggerDataFetch();
   }, [dispatch, feedUrl, auth]);
 
+  useEffect(() => {
+    if (!loadingState) {
+      setLongLoadingState(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setLongLoadingState(true);
+    }, 5000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [loadingState]);
+
+  // ── Map: mounted on first reveal, then kept ────────────────────────────────
+
+  const mapSectionRef = useRef<HTMLDivElement>(null);
+  const mapHandleRef = useRef<GbfsMapHandle | null>(null);
+  const mapReadyAtRef = useRef<number | null>(null);
+  const pendingFlyRef = useRef<(() => void) | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  const later = (fn: () => void, ms: number): void => {
+    timersRef.current.push(window.setTimeout(fn, ms));
+  };
+
+  useEffect(
+    () => () => {
+      timersRef.current.forEach((t) => {
+        window.clearTimeout(t);
+      });
+    },
+    [],
+  );
+
+  // The map's imperative handle appears once the dynamically imported map has
+  // mounted. A "See on map" click that arrived earlier is replayed then.
+  const setMapHandle = useCallback((handle: GbfsMapHandle | null): void => {
+    mapHandleRef.current = handle;
+    mapReadyAtRef.current = handle != null ? Date.now() : null;
+    const pending = pendingFlyRef.current;
+    if (handle != null && pending != null) {
+      pendingFlyRef.current = null;
+      timersRef.current.push(window.setTimeout(pending, MAP_SETTLE_MS));
+    }
+  }, []);
+
+  const openMap = (): void => {
+    setMapOpen(true);
+    later(() => {
+      mapSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, MAP_REVEAL_SCROLL_DELAY_MS);
+  };
+
+  const handleSeeOnMap = ({ fileName, fileUrl, error }: ErrorTarget): void => {
+    if (feedData == null) return;
+    linkToError({ fileName, error }, true);
+    const loc = getErrorLocation(error.instancePath ?? '', fileName, feedData);
+    if (loc == null) return;
+    openMap();
+    const fly = (): void => {
+      mapHandleRef.current?.flyToError(loc.lat, loc.lon, {
+        keyword: error.keyword ?? '',
+        message: error.message ?? '',
+        instancePath: error.instancePath ?? '',
+        fileName,
+        fileUrl,
+      });
+    };
+    const readyAt = mapReadyAtRef.current;
+    if (mapHandleRef.current == null || readyAt == null) {
+      pendingFlyRef.current = fly;
+      return;
+    }
+    later(fly, Math.max(0, readyAt + MAP_SETTLE_MS - Date.now()));
+  };
+
+  // One error details dialog, opened from the report or the map popup. The
+  // target is kept after closing so the dialog keeps its content while it
+  // animates out.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [details, setDetails] = useState<ErrorTarget | null>(null);
+  const openDetails = useCallback((target: ErrorTarget): void => {
+    setDetails(target);
+    setDetailsOpen(true);
+    linkToError(target, false);
+  }, []);
+  const closeDetails = (): void => {
+    setDetailsOpen(false);
+    // Back to the row: the link no longer opens the dialog.
+    const link = readErrorLink(new URLSearchParams(window.location.search));
+    if (link != null) replaceErrorLink({ file: link.file, group: link.group });
+  };
+  // The file's schema carries the allowed values for enum errors.
+  const detailsFile = files?.find((f) => f.name === details?.fileName);
+  const detailsSchema = detailsFile?.schema;
+  const canShowDetailsOnMap =
+    details != null &&
+    feedData != null &&
+    getErrorLocation(
+      details.error.instancePath ?? '',
+      details.fileName,
+      feedData,
+    ) != null;
+  const handleViewError = useCallback(
+    (d: MapErrorDetails): void => {
+      openDetails({
+        fileName: d.fileName,
+        fileUrl: d.fileUrl,
+        error: {
+          keyword: d.error.keyword ?? '',
+          message: d.error.message ?? '',
+          instancePath: d.error.instancePath ?? '',
+          schemaPath: '',
+        },
+      });
+    },
+    [openDetails],
+  );
+
   return (
-    <>
-      <Box
-        sx={{
-          ...gbfsValidatorHeroBg,
-          p: 1,
-          mt: '-32px',
-        }}
-      >
-        <Container maxWidth='lg' sx={{ my: 2 }}>
-          <GbfsFeedSearchInput
-            initialFeedUrl={feedUrl ?? ''}
-            triggerDataFetch={triggerDataFetch}
-          ></GbfsFeedSearchInput>
-        </Container>
-      </Box>
+    <Container component='main' maxWidth='lg' sx={{ pb: 10 }}>
       {longLoadingState && (
-        <LinearProgress sx={{ position: 'absolute', width: '100%' }} />
+        <LinearProgress
+          sx={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1300 }}
+        />
       )}
 
-      <Container maxWidth='lg' sx={{ mb: 4, mt: 2 }}>
-        <Box sx={{ mt: 4 }}>
-          <Typography variant='h6' sx={{ opacity: 0.8 }}>
-            GBFS Feed Validation
+      <SectionContainer>
+        {/* Back always leads to the validator's landing page. */}
+        <Button
+          size='large'
+          startIcon={<ChevronLeft />}
+          color='inherit'
+          onClick={() => {
+            router.push('/gbfs-validator');
+          }}
+        >
+          {t('back')}
+        </Button>
+        <Box sx={{ mt: 2, minWidth: 0 }}>
+          {/* The feed's name comes from system_information: wait for it
+              rather than flash the URL's host first. */}
+          <Typography variant='h1'>
+            {feedData == null && mapLoading ? (
+              <Skeleton width='40%' />
+            ) : (
+              feedName
+            )}
           </Typography>
           <Typography
-            variant='h4'
-            sx={{
-              fontWeight: 700,
-              mb: 3,
-              color: theme.vars.palette.primary.main,
-              overflowWrap: 'break-word',
-            }}
+            variant='body1'
+            color='text.secondary'
+            sx={{ mt: 0.5, mb: 2, overflowWrap: 'anywhere' }}
           >
+            {operator != null && operator !== '' && operator !== feedName
+              ? `${operator} · `
+              : ''}
             {feedUrl}
           </Typography>
+          {!hasValidationError && (
+            <StatusChips summary={summary} loading={showSummarySkeleton} />
+          )}
         </Box>
-        {validationError != null && validationError !== '' && (
-          <ValidationErrorAlert
-            validationError={validationError}
-            triggerDataFetch={triggerDataFetch}
-          ></ValidationErrorAlert>
-        )}
-        {(validationError == null || validationError === '') && (
-          <Box
-            sx={{
-              display: 'flex',
-              gap: 1,
-              mb: 3,
-              flexWrap: 'wrap',
-            }}
-          >
-            {loadingState ? (
-              [120, 140, 160, 180].map((w, i) => (
-                <Skeleton key={i} variant='rounded' width={w} height={32} />
-              ))
-            ) : (
-              <>
-                <Tooltip title='GBFS Version of the feed' placement='top'>
-                  <Chip label={`Version ${gbfsVersion}`} color='primary' />
-                </Tooltip>
-                {isValidFeed && (
-                  <Chip
-                    icon={<CheckCircle />}
-                    label='Valid Feed'
-                    color='success'
-                  />
-                )}
-                {!isValidFeed && (
-                  <>
-                    <Tooltip
-                      title='This feed contains errors and does not fully comply with the GBFS specification.'
-                      placement='top'
-                    >
-                      <Chip
-                        icon={<ReportOutlined />}
-                        label='Invalid Feed'
-                        color='error'
-                      />
-                    </Tooltip>
-                    <Chip
-                      label={`${numberOfErrors} Total Errors`}
-                      color='error'
-                      variant='outlined'
-                    />
 
-                    <Chip
-                      label={`${uniqueErrorCount} Unique Errors`}
-                      color='error'
-                      variant='outlined'
-                    />
-                    {numberOfSystemErrors > 0 && (
-                      <Chip
-                        label={`${numberOfSystemErrors} Total System Errors`}
-                        color='warning'
-                        variant='outlined'
-                      />
-                    )}
-                  </>
-                )}
-                <Tooltip
-                  title='Version of the GBFS Validator used'
-                  placement='top'
-                >
-                  <Chip
-                    label={`Validator v${validatorVersion}`}
-                    variant='outlined'
-                  />
-                </Tooltip>
-              </>
-            )}
+        {hasValidationError && (
+          <Box sx={{ mt: 3 }}>
+            <ValidationErrorAlert
+              validationError={validationError}
+              triggerDataFetch={triggerDataFetch}
+            />
           </Box>
         )}
 
-        {/* GBFS Map Visualization */}
-        <Box ref={mapContainerRef} sx={{ mb: 3 }}>
-          <GbfsVisualizationMap
-            ref={mapHandleRef}
-            feedData={feedData}
-            loading={mapLoading}
-            error={mapError}
-            validationResult={validationResult}
-            onRefresh={refreshMapData}
-            onViewError={handleViewError}
-            feedUrl={feedUrl}
-          />
+        <Box
+          sx={{
+            mt: 3,
+            pt: 3,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 1.5,
+            alignItems: 'center',
+          }}
+        >
+          {!hasValidationError && (
+            <Button
+              variant={mapOpen ? 'outlined' : 'contained'}
+              startIcon={mapOpen ? <Close /> : <MapIcon />}
+              aria-expanded={mapOpen}
+              onClick={() => {
+                if (mapOpen) {
+                  setMapOpen(false);
+                  const link = readErrorLink(
+                    new URLSearchParams(window.location.search),
+                  );
+                  if (link?.map === true)
+                    replaceErrorLink({ ...link, map: false });
+                } else openMap();
+              }}
+            >
+              {mapOpen ? 'Hide map' : 'Visualize Validation on Map'}
+            </Button>
+          )}
+          {/* A failed validation has its own Retry in the notice above. */}
+          {!hasValidationError && (
+            <Button
+              variant='outlined'
+              startIcon={<Refresh />}
+              onClick={triggerDataFetch}
+              disabled={loadingState}
+            >
+              Re-validate
+            </Button>
+          )}
+          <Button
+            variant='text'
+            startIcon={<Search />}
+            aria-haspopup='dialog'
+            onClick={() => {
+              setSearchOpen(true);
+            }}
+          >
+            Validate another feed
+          </Button>
+          {feedUrl != null && feedUrl !== '' && (
+            <Button
+              variant='text'
+              endIcon={<OpenInNew />}
+              href={feedUrl}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              gbfs.json
+            </Button>
+          )}
+          {!hasValidationError && (
+            <Button
+              variant='text'
+              startIcon={<Share />}
+              aria-haspopup='dialog'
+              onClick={() => {
+                setShare({ url: window.location.href, what: 'report' });
+              }}
+              sx={{ ml: 'auto' }}
+            >
+              Share
+            </Button>
+          )}
         </Box>
+      </SectionContainer>
 
-        <ValidationReport
+      <Collapse in={mapOpen} timeout={320} mountOnEnter>
+        <Box ref={mapSectionRef} sx={{ pt: 4, scrollMarginTop: 8 }} />
+        {/* The map runs to the section's edges, under its heading. */}
+        <SectionContainer sx={{ pb: 0, overflow: 'hidden' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+              flexWrap: 'wrap',
+              mb: 2,
+            }}
+          >
+            <Typography variant='sectionTitle' sx={{ mb: 0 }}>
+              Feed map
+            </Typography>
+            <Button
+              variant='outlined'
+              startIcon={<Fullscreen />}
+              onClick={() => {
+                mapHandleRef.current?.toggleFullscreen();
+              }}
+            >
+              Full screen
+            </Button>
+          </Box>
+          <Box
+            sx={{
+              height: { xs: 420, md: 560 },
+              mx: { xs: -2, sm: -3 },
+              borderTop: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <GbfsVisualizationMap
+              ref={setMapHandle}
+              feedData={feedData}
+              loading={mapLoading}
+              error={mapError}
+              validationResult={validationResult}
+              onRefresh={refreshMapData}
+              onViewError={handleViewError}
+              feedUrl={feedUrl}
+              height='100%'
+              fullscreenControl={false}
+              square
+            />
+          </Box>
+        </SectionContainer>
+      </Collapse>
+
+      {!hasValidationError && (
+        <ValidationResults
           validationResult={validationResult}
           loading={loadingState}
           feedData={feedData}
+          onOpenDetails={openDetails}
           onSeeOnMap={handleSeeOnMap}
-        ></ValidationReport>
-      </Container>
+        />
+      )}
 
-      {/* Error details dialog from map popup "View Error" */}
-      <ErrorDetailsDialog
-        open={mapErrorDialogOpen}
+      {/* The landing page's form, so another feed starts the same way. */}
+      <Dialog
+        open={searchOpen}
         onClose={() => {
-          setMapErrorDialogOpen(false);
+          setSearchOpen(false);
         }}
-        fileName={mapErrorDetails?.fileName ?? ''}
-        fileUrl={mapErrorDetails?.fileUrl}
-        error={
-          mapErrorDetails != null
-            ? {
-                keyword: mapErrorDetails.error.keyword ?? '',
-                message: mapErrorDetails.error.message ?? '',
-                instancePath: mapErrorDetails.error.instancePath ?? '',
-                schemaPath: '',
+        fullWidth
+        maxWidth='md'
+        aria-labelledby='validate-another-feed-title'
+      >
+        <Box sx={{ position: 'relative', px: { xs: 2, sm: 4 }, py: 4 }}>
+          <IconButton
+            aria-label='Close'
+            onClick={() => {
+              setSearchOpen(false);
+            }}
+            sx={{ position: 'absolute', top: 8, right: 8 }}
+          >
+            <Close />
+          </IconButton>
+          <Box sx={{ textAlign: 'center', mb: 3 }}>
+            <Box
+              component='img'
+              src='/assets/gbfs.svg'
+              alt=''
+              sx={{ height: 40, mb: 1.5 }}
+            />
+            <Typography
+              id='validate-another-feed-title'
+              variant='h5'
+              component='h2'
+              sx={{ fontWeight: 700 }}
+            >
+              Validate another feed
+            </Typography>
+          </Box>
+          <GbfsValidateForm
+            onNavigate={() => {
+              setSearchOpen(false);
+            }}
+          />
+        </Box>
+      </Dialog>
+
+      <ErrorDetailsDialog
+        open={detailsOpen}
+        onClose={closeDetails}
+        fileName={details?.fileName ?? ''}
+        fileUrl={details?.fileUrl}
+        error={details?.error ?? null}
+        schema={detailsSchema}
+        specVersion={detailsFile?.version}
+        onShare={() => {
+          // Opening the details put this error in the address bar.
+          setShare({ url: window.location.href, what: 'error' });
+        }}
+        onSeeOnMap={
+          canShowDetailsOnMap && details != null
+            ? () => {
+                // Keep the link on the error (with map=1), unlike Done.
+                setDetailsOpen(false);
+                handleSeeOnMap(details);
               }
-            : null
+            : undefined
         }
       />
-    </>
+
+      <ShareReportDialog
+        open={share != null}
+        onClose={() => {
+          setShare(null);
+        }}
+        url={share?.url ?? ''}
+        what={share?.what ?? 'report'}
+        requiresAuth={auth != null}
+      />
+
+      {/* Footnote, like the feed detail page's */}
+      {validatorVersion != null && validatorVersion !== '' && (
+        <Box
+          sx={{
+            mt: 4,
+            pt: 2,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+          }}
+        >
+          <Typography
+            data-testid='validator-version'
+            variant='caption'
+            color='text.secondary'
+            component='div'
+          >
+            {`Validated with GBFS Validator v${validatorVersion}`}
+          </Typography>
+        </Box>
+      )}
+    </Container>
   );
 }

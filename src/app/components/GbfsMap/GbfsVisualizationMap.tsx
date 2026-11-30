@@ -16,10 +16,18 @@ import MapGL, {
   type MapRef,
 } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Box, Button, IconButton, Skeleton, Typography } from '@mui/material';
+import type { StyleSpecification } from 'maplibre-gl';
+import {
+  Box,
+  Button,
+  IconButton,
+  Skeleton,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import {
   Fullscreen,
-  FullscreenExit,
+  Close as CloseIcon,
   Refresh as RefreshIcon,
   FilterList,
 } from '@mui/icons-material';
@@ -32,7 +40,13 @@ import {
   vehiclesToGeoJSON,
   virtualStationAreasToGeoJSON,
   computeBoundsFromGeoJSON,
+  knownFormFactor,
 } from '../GbfsVisualizationMap.clustering';
+import {
+  coordinateKey,
+  errorsByCoordinate,
+  withErrorCounts,
+} from './errorBadges';
 import {
   makeStationsClusterLayer,
   makeStationsClusterCountLayer,
@@ -46,11 +60,9 @@ import {
   geofencingOutlineLayer,
   virtualStationAreaFillLayer,
   virtualStationAreaOutlineLayer,
-  errorsClusterLayer,
-  errorsClusterCountLayer,
-  errorsLayer,
-  errorsCountLayer,
-  ERROR_COLOR,
+  makeErrorBadgeLayers,
+  badgeTargetLayer,
+  ERROR_CLUSTER_PROPERTIES,
   registerMapIcons,
 } from '../GbfsVisualizationMap.layers';
 import { GbfsMapPopup } from './GbfsMapPopup';
@@ -61,6 +73,13 @@ import {
   type GbfsMapFilters,
 } from './GbfsMapFilterPanel';
 import { buildErrorGeoJSON } from '../../screens/GbfsValidator/mapErrorOverlay';
+import { GbfsMapLegend } from './GbfsMapLegend';
+import { hasPosition } from '../../services/gbfs/gbfs-feed-parser';
+
+// Smaller than MapLibre's default (50) so a city zoomed out reads as several
+// small clusters rather than one big one.
+const CLUSTER_RADIUS = 36;
+const CLUSTER_MAX_ZOOM = 14;
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
@@ -80,6 +99,8 @@ export interface GbfsMapHandle {
       fileUrl?: string;
     },
   ) => void;
+  /** Enter or leave full screen (the browser's, on the map container). */
+  toggleFullscreen: () => void;
 }
 
 export interface GbfsVisualizationMapProps {
@@ -93,9 +114,54 @@ export interface GbfsVisualizationMapProps {
   feedUrl?: string | null;
   /** Override the map container height. Defaults to 400. Pass '100%' to fill parent. */
   height?: number | string;
+  /**
+   * Show the map's own full-screen button. A page that offers full screen
+   * itself passes false; the exit button still shows while in full screen.
+   */
+  fullscreenControl?: boolean;
+  /** Square corners, for a map that runs to the edges of its container. */
+  square?: boolean;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
+
+// Stable across renders: react-map-gl compares these by reference, and a new
+// style object makes MapLibre reload the style, which flickers every layer.
+const INTERACTIVE_LAYER_IDS = [
+  'stations-physical-unclustered',
+  'stations-physical-cluster',
+  'stations-virtual-unclustered',
+  'stations-virtual-cluster',
+  ...Object.keys(VEHICLE_FORM_FACTOR_COLORS).map(
+    (ff) => `vehicles-unclustered-${ff}`,
+  ),
+  ...Object.keys(VEHICLE_FORM_FACTOR_COLORS).map(
+    (ff) => `vehicles-cluster-${ff}`,
+  ),
+  'geofencing-fill',
+  'virtual-station-areas-fill',
+];
+
+// Tooltips render inside the map, not in a portal on <body>: in full screen
+// only the map's own subtree is on screen.
+const TOOLTIP_IN_MAP = { popper: { disablePortal: true } } as const;
+
+// Error badge layers of every station and vehicle source, for click lookup.
+const BADGE_LAYER_IDS = [
+  ...['stations-physical', 'stations-virtual'].flatMap((src) =>
+    makeErrorBadgeLayers(src, 'station').map((l) => l.id ?? ''),
+  ),
+  ...Object.keys(VEHICLE_FORM_FACTOR_COLORS).flatMap((ff) =>
+    makeErrorBadgeLayers(`vehicles-${ff}`, 'vehicle').map((l) => l.id ?? ''),
+  ),
+];
+
+const MAP_BUTTON_SX = {
+  backgroundColor: 'background.default',
+  border: '1px solid',
+  borderColor: 'divider',
+  '&:hover': { backgroundColor: 'action.hover' },
+} as const;
 
 export const GbfsVisualizationMap = forwardRef<
   GbfsMapHandle,
@@ -110,10 +176,38 @@ export const GbfsVisualizationMap = forwardRef<
     onViewError,
     feedUrl,
     height: heightProp = 400,
+    fullscreenControl = true,
+    square = false,
   },
   ref,
 ) {
   const mapCfg = useMapConfig();
+  const basemapTileUrl = mapCfg.basemapTileUrl;
+  const mapStyle = useMemo<StyleSpecification>(
+    () => ({
+      version: 8,
+      sources: {
+        'raster-tiles': {
+          type: 'raster',
+          tiles: [basemapTileUrl],
+          tileSize: 256,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        },
+      },
+      layers: [
+        {
+          id: 'basemap',
+          type: 'raster',
+          source: 'raster-tiles',
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+      glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    }),
+    [basemapTileUrl],
+  );
   const mapRef = useRef<MapRef>(null);
   const t = useTranslations('gbfsMap');
 
@@ -132,15 +226,59 @@ export const GbfsVisualizationMap = forwardRef<
 
   // ─── Derived GeoJSON Data ────────────────────────────────────────────────
 
+  const errorsGeoJSON = useMemo(() => {
+    if (validationResult == null || feedData == null) return null;
+    return buildErrorGeoJSON(validationResult, feedData);
+  }, [validationResult, feedData]);
+
+  // Errors are badges on their station or vehicle marker.
+  const showErrors = filters.showErrors;
+  const errorsAtCoordinate = useMemo(
+    () => errorsByCoordinate(showErrors ? errorsGeoJSON : null),
+    [errorsGeoJSON, showErrors],
+  );
+  const errorsAtCoordinateRef = useRef(errorsAtCoordinate);
+  errorsAtCoordinateRef.current = errorsAtCoordinate;
+
   const stationsGeoJSON = useMemo(() => {
     if (feedData == null) return null;
-    return stationsToGeoJSON(feedData.stations, filters);
-  }, [feedData, filters]);
+    return withErrorCounts(
+      stationsToGeoJSON(feedData.stations, filters),
+      errorsAtCoordinate,
+    );
+  }, [feedData, filters, errorsAtCoordinate]);
 
   const vehiclesGeoJSON = useMemo(() => {
     if (feedData == null) return null;
-    return vehiclesToGeoJSON(feedData.vehicles, feedData.vehicleTypes, filters);
-  }, [feedData, filters]);
+    return withErrorCounts(
+      vehiclesToGeoJSON(feedData.vehicles, feedData.vehicleTypes, filters),
+      errorsAtCoordinate,
+    );
+  }, [feedData, filters, errorsAtCoordinate]);
+
+  // Every marker by its coordinates, so "See on map" can open its card.
+  const markersRef = useRef<
+    Array<{
+      key: string;
+      type: 'station' | 'vehicle';
+      properties: Record<string, unknown>;
+    }>
+  >([]);
+  markersRef.current = useMemo(
+    () => [
+      ...(stationsGeoJSON?.features ?? []).map((f) => ({
+        key: coordinateKey(f.geometry.coordinates),
+        type: 'station' as const,
+        properties: f.properties ?? {},
+      })),
+      ...(vehiclesGeoJSON?.features ?? []).map((f) => ({
+        key: coordinateKey(f.geometry.coordinates),
+        type: 'vehicle' as const,
+        properties: f.properties ?? {},
+      })),
+    ],
+    [stationsGeoJSON, vehiclesGeoJSON],
+  );
 
   const virtualStationAreasGeoJSON = useMemo(() => {
     if (
@@ -175,16 +313,13 @@ export const GbfsVisualizationMap = forwardRef<
     };
   }, [feedData]);
 
-  const errorsGeoJSON = useMemo(() => {
-    if (validationResult == null || feedData == null) return null;
-    return buildErrorGeoJSON(validationResult, feedData);
-  }, [validationResult, feedData]);
-
   // ─── Available form factors for filter panel ─────────────────────────────
 
   const availableFormFactors = useMemo(() => {
     if (feedData == null) return [];
-    const factors = new Set(feedData.vehicleTypes.map((vt) => vt.form_factor));
+    const factors = new Set(
+      feedData.vehicleTypes.map((vt) => knownFormFactor(vt.form_factor)),
+    );
     // Also check vehicles that might not have a type mapping
     for (const v of feedData.vehicles) {
       if (v.vehicle_type_id == null) factors.add('other');
@@ -230,11 +365,21 @@ export const GbfsVisualizationMap = forwardRef<
 
   // ─── Auto-fit bounds when data loads ─────────────────────────────────────
 
+  // Fit once per feed, from all its data: changing a filter or reloading the
+  // data must not move the map away from where the user is looking.
+  const fittedForRef = useRef<unknown>(null);
+  const feedKeyRef = useRef<unknown>(null);
+  feedKeyRef.current = feedUrl ?? feedData;
+  // A "See on map" that arrives before the map has loaded flies on load.
+  const pendingCenterRef = useRef<[number, number] | null>(null);
   const fitBoundsToData = useCallback(() => {
     if (feedData == null || mapRef.current == null) return;
+    const feedKey = feedUrl ?? feedData;
+    if (fittedForRef.current === feedKey) return;
+    fittedForRef.current = feedKey;
     const bounds = computeBoundsFromGeoJSON(
-      stationsGeoJSON ?? undefined,
-      vehiclesGeoJSON ?? undefined,
+      stationsToGeoJSON(feedData.stations),
+      vehiclesToGeoJSON(feedData.vehicles, feedData.vehicleTypes),
       geofencingGeoJSON as GeoJSON.FeatureCollection | undefined,
     );
     if (bounds != null) {
@@ -246,7 +391,7 @@ export const GbfsVisualizationMap = forwardRef<
         { padding: 60, duration: 800 },
       );
     }
-  }, [feedData, stationsGeoJSON, vehiclesGeoJSON, geofencingGeoJSON]);
+  }, [feedData, feedUrl, geofencingGeoJSON]);
 
   const handleMapLoad = useCallback(() => {
     mapLoadedRef.current = true;
@@ -256,7 +401,13 @@ export const GbfsVisualizationMap = forwardRef<
         setIconsReady(true);
       });
     }
-    fitBoundsToData();
+    const pending = pendingCenterRef.current;
+    if (map != null && pending != null) {
+      pendingCenterRef.current = null;
+      map.jumpTo({ center: pending, zoom: 16 });
+    } else {
+      fitBoundsToData();
+    }
   }, [fitBoundsToData]);
 
   useEffect(() => {
@@ -267,26 +418,42 @@ export const GbfsVisualizationMap = forwardRef<
 
   // ─── Imperative handle for parent components ───────────────────────────
 
+  const toggleFullscreenRef = useRef<() => void>(() => undefined);
+
   useImperativeHandle(
     ref,
     () => ({
+      toggleFullscreen() {
+        toggleFullscreenRef.current();
+      },
       flyToError(lat, lon, err) {
+        // Flying to an error replaces the first fit to the whole feed, which
+        // would otherwise zoom back out if the map finishes loading later.
+        fittedForRef.current = feedKeyRef.current;
         const map = mapRef.current?.getMap();
-        if (map != null) {
+        if (map != null && mapLoadedRef.current) {
           map.flyTo({ center: [lon, lat], zoom: 16, duration: 1200 });
+        } else {
+          pendingCenterRef.current = [lon, lat];
         }
+        // Open the card of the station or vehicle there, errors showing; a
+        // spot without a marker gets an errors-only card.
+        const key = coordinateKey([lon, lat]);
+        const marker = markersRef.current.find((m) => m.key === key);
+        const errorsHere = errorsAtCoordinateRef.current.get(key) ?? {
+          errorCount: 1,
+          _errors: JSON.stringify([err]),
+          _raw: JSON.stringify({ errors: [err] }),
+        };
         setPopupData({
           longitude: lon,
           latitude: lat,
+          focus: 'errors',
           items: [
-            {
-              type: 'error',
-              properties: {
-                errorCount: 1,
-                _errors: JSON.stringify([err]),
-                _raw: JSON.stringify({ errors: [err] }),
-              },
-            },
+            ...(marker != null
+              ? [{ type: marker.type, properties: marker.properties }]
+              : []),
+            { type: 'error', properties: errorsHere },
           ],
         });
       },
@@ -314,7 +481,7 @@ export const GbfsVisualizationMap = forwardRef<
       const map = mapRef.current?.getMap();
       if (map == null) return;
 
-      const features = map.queryRenderedFeatures(event.point, {
+      const rendered = map.queryRenderedFeatures(event.point, {
         layers: [
           'stations-physical-unclustered',
           'stations-physical-cluster',
@@ -325,8 +492,7 @@ export const GbfsVisualizationMap = forwardRef<
             `vehicles-cluster-${ff}`,
           ]),
           'geofencing-fill',
-          'errors',
-          'errors-cluster',
+          ...BADGE_LAYER_IDS,
         ].filter((id) => {
           try {
             return map.getLayer(id) != null;
@@ -336,31 +502,33 @@ export const GbfsVisualizationMap = forwardRef<
         }),
       });
 
-      if (features.length === 0) {
+      if (rendered.length === 0) {
         setPopupData(null);
         return;
       }
+      // A click on an error badge counts as one on the marker under it.
+      const features = rendered.map((f) => ({
+        layerId: badgeTargetLayer(f.layer.id),
+        properties: f.properties,
+      }));
 
       const coords = event.lngLat;
 
       // Handle cluster expansion (takes precedence over individual feature popup)
       const clusterFeature = features.find(
         (f) =>
-          f.layer.id === 'stations-physical-cluster' ||
-          f.layer.id === 'stations-virtual-cluster' ||
-          f.layer.id.startsWith('vehicles-cluster-') ||
-          f.layer.id === 'errors-cluster',
+          f.layerId === 'stations-physical-cluster' ||
+          f.layerId === 'stations-virtual-cluster' ||
+          f.layerId.startsWith('vehicles-cluster-'),
       );
       if (clusterFeature != null) {
-        const fLayerId = clusterFeature.layer.id;
+        const fLayerId = clusterFeature.layerId;
         const sourceId =
           fLayerId === 'stations-physical-cluster'
             ? 'stations-physical'
             : fLayerId === 'stations-virtual-cluster'
               ? 'stations-virtual'
-              : fLayerId.startsWith('vehicles-cluster-')
-                ? fLayerId.replace('vehicles-cluster-', 'vehicles-')
-                : 'errors';
+              : fLayerId.replace('vehicles-cluster-', 'vehicles-');
         const source = map.getSource(sourceId);
         if (source != null && 'getClusterExpansionZoom' in source) {
           const clusterId = clusterFeature.properties.cluster_id as number;
@@ -376,8 +544,19 @@ export const GbfsVisualizationMap = forwardRef<
       // Collect one popup item per distinct feature type
       const items: GbfsPopupItem[] = [];
       const seenTypes = new Set<string>();
+      let errorsHere: Record<string, unknown> | undefined;
       for (const f of features) {
-        const fLayerId = f.layer.id;
+        const fLayerId = f.layerId;
+        const errorKey = f.properties?.error_key;
+        if (
+          errorsHere == null &&
+          typeof errorKey === 'string' &&
+          errorKey !== '' &&
+          (fLayerId.endsWith('-unclustered') ||
+            fLayerId.startsWith('vehicles-unclustered-'))
+        ) {
+          errorsHere = errorsAtCoordinateRef.current.get(errorKey);
+        }
         if (
           (fLayerId === 'stations-physical-unclustered' ||
             fLayerId === 'stations-virtual-unclustered') &&
@@ -409,21 +588,19 @@ export const GbfsVisualizationMap = forwardRef<
             .map((gf) => gf.properties as Record<string, unknown>)
             .sort(
               (a, b) =>
-                (Number(a._precedence_index) ?? 0) -
-                (Number(b._precedence_index) ?? 0),
+                (Number(a._precedence_index) || 0) -
+                (Number(b._precedence_index) || 0),
             );
           items.push({
             type: 'geofencing',
             properties: allZones[0] ?? {},
             overlappingZones: allZones.length > 1 ? allZones : undefined,
           });
-        } else if (fLayerId === 'errors' && !seenTypes.has('error')) {
-          seenTypes.add('error');
-          items.push({
-            type: 'error',
-            properties: f.properties as Record<string, unknown>,
-          });
         }
+      }
+      // The marker's errors get their own tab in its popup.
+      if (errorsHere != null) {
+        items.push({ type: 'error', properties: errorsHere });
       }
 
       if (items.length === 0) {
@@ -442,9 +619,15 @@ export const GbfsVisualizationMap = forwardRef<
 
   // ─── Fullscreen toggle ───────────────────────────────────────────────────
 
+  // Full screen opens the filters; leaving it puts them back as they were.
+  const panelBeforeFullscreenRef = useRef<boolean | null>(null);
   const toggleFullscreen = useCallback(() => {
     if (containerRef.current == null) return;
     if (document.fullscreenElement == null) {
+      setShowFilterPanel((open) => {
+        panelBeforeFullscreenRef.current = open;
+        return true;
+      });
       void containerRef.current.requestFullscreen().then(() => {
         setIsFullscreen(true);
       });
@@ -455,9 +638,19 @@ export const GbfsVisualizationMap = forwardRef<
     }
   }, []);
 
+  toggleFullscreenRef.current = toggleFullscreen;
+
   useEffect(() => {
     const handler = (): void => {
-      setIsFullscreen(document.fullscreenElement != null);
+      const full = document.fullscreenElement != null;
+      setIsFullscreen(full);
+      // Full screen has room for the filters: open them (they can be hidden).
+      if (full) {
+        setShowFilterPanel(true);
+      } else if (panelBeforeFullscreenRef.current != null) {
+        setShowFilterPanel(panelBeforeFullscreenRef.current);
+        panelBeforeFullscreenRef.current = null;
+      }
     };
     document.addEventListener('fullscreenchange', handler);
     return () => {
@@ -499,11 +692,12 @@ export const GbfsVisualizationMap = forwardRef<
     );
   }
 
+  // Something to draw: an empty zones file or docked-only vehicles isn't.
   const hasData =
     feedData != null &&
     (feedData.stations.length > 0 ||
-      feedData.vehicles.length > 0 ||
-      feedData.geofencingZones != null);
+      feedData.vehicles.some(hasPosition) ||
+      (feedData.geofencingZones?.features.length ?? 0) > 0);
 
   if (!hasData && !loading) {
     return (
@@ -530,9 +724,10 @@ export const GbfsVisualizationMap = forwardRef<
       sx={{
         position: 'relative',
         height: isFullscreen ? '100vh' : heightProp,
-        borderRadius: 1,
+        borderRadius: square || isFullscreen ? 0 : 1,
         overflow: 'hidden',
         display: 'flex',
+        backgroundColor: 'background.paper',
       }}
     >
       {/* Filter Panel */}
@@ -559,7 +754,9 @@ export const GbfsVisualizationMap = forwardRef<
               feedData != null &&
               feedData.stations.some((s) => s.is_virtual_station === true)
             }
-            hasVehicles={feedData != null && feedData.vehicles.length > 0}
+            hasVehicles={
+              feedData != null && feedData.vehicles.some(hasPosition)
+            }
             hasGeofencing={
               feedData?.geofencingZones != null &&
               feedData.geofencingZones.features.length > 0
@@ -586,45 +783,8 @@ export const GbfsVisualizationMap = forwardRef<
           onLoad={handleMapLoad}
           onClick={handleMapClick}
           style={{ width: '100%', height: '100%' }}
-          mapStyle={{
-            version: 8,
-            sources: {
-              'raster-tiles': {
-                type: 'raster',
-                tiles: [mapCfg.basemapTileUrl],
-                tileSize: 256,
-                attribution:
-                  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-              },
-            },
-            layers: [
-              {
-                id: 'basemap',
-                type: 'raster',
-                source: 'raster-tiles',
-                minzoom: 0,
-                maxzoom: 22,
-              },
-            ],
-            glyphs:
-              'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-          }}
-          interactiveLayerIds={[
-            'stations-physical-unclustered',
-            'stations-physical-cluster',
-            'stations-virtual-unclustered',
-            'stations-virtual-cluster',
-            ...Object.keys(VEHICLE_FORM_FACTOR_COLORS).map(
-              (ff) => `vehicles-unclustered-${ff}`,
-            ),
-            ...Object.keys(VEHICLE_FORM_FACTOR_COLORS).map(
-              (ff) => `vehicles-cluster-${ff}`,
-            ),
-            'geofencing-fill',
-            'virtual-station-areas-fill',
-            'errors',
-            'errors-cluster',
-          ]}
+          mapStyle={mapStyle}
+          interactiveLayerIds={INTERACTIVE_LAYER_IDS}
           cursor='pointer'
         >
           <NavigationControl position='top-right' />
@@ -660,8 +820,9 @@ export const GbfsVisualizationMap = forwardRef<
               type='geojson'
               data={physicalStationsGeoJSON}
               cluster={true}
-              clusterMaxZoom={14}
-              clusterRadius={60}
+              clusterMaxZoom={CLUSTER_MAX_ZOOM}
+              clusterRadius={CLUSTER_RADIUS}
+              clusterProperties={ERROR_CLUSTER_PROPERTIES}
             >
               <Layer
                 {...makeStationsClusterLayer(
@@ -675,6 +836,11 @@ export const GbfsVisualizationMap = forwardRef<
                   {...makeStationsUnclusteredLayer('stations-physical', false)}
                 />
               )}
+              {/* Badges mount with the icons, so they draw on top. */}
+              {iconsReady &&
+                makeErrorBadgeLayers('stations-physical', 'station').map(
+                  (layer) => <Layer key={layer.id} {...layer} />,
+                )}
             </Source>
           )}
 
@@ -685,8 +851,9 @@ export const GbfsVisualizationMap = forwardRef<
               type='geojson'
               data={virtualStationsGeoJSON}
               cluster={true}
-              clusterMaxZoom={14}
-              clusterRadius={60}
+              clusterMaxZoom={CLUSTER_MAX_ZOOM}
+              clusterRadius={CLUSTER_RADIUS}
+              clusterProperties={ERROR_CLUSTER_PROPERTIES}
             >
               <Layer
                 {...makeStationsClusterLayer(
@@ -700,6 +867,11 @@ export const GbfsVisualizationMap = forwardRef<
                   {...makeStationsUnclusteredLayer('stations-virtual', true)}
                 />
               )}
+              {/* Badges mount with the icons, so they draw on top. */}
+              {iconsReady &&
+                makeErrorBadgeLayers('stations-virtual', 'station').map(
+                  (layer) => <Layer key={layer.id} {...layer} />,
+                )}
             </Source>
           )}
 
@@ -712,34 +884,20 @@ export const GbfsVisualizationMap = forwardRef<
                 type='geojson'
                 data={geoJson}
                 cluster={true}
-                clusterMaxZoom={14}
-                clusterRadius={60}
+                clusterMaxZoom={CLUSTER_MAX_ZOOM}
+                clusterRadius={CLUSTER_RADIUS}
+                clusterProperties={ERROR_CLUSTER_PROPERTIES}
               >
                 <Layer {...makeVehiclesClusterLayer(ff)} />
                 <Layer {...makeVehiclesClusterCountLayer(ff)} />
                 {iconsReady && <Layer {...makeVehiclesUnclusteredLayer(ff)} />}
+                {iconsReady &&
+                  makeErrorBadgeLayers(`vehicles-${ff}`, 'vehicle').map(
+                    (layer) => <Layer key={layer.id} {...layer} />,
+                  )}
               </Source>
             ) : null,
           )}
-
-          {/* Error Overlay */}
-          {errorsGeoJSON != null &&
-            errorsGeoJSON.features.length > 0 &&
-            filters.showErrors && (
-              <Source
-                id='errors'
-                type='geojson'
-                data={errorsGeoJSON}
-                cluster={true}
-                clusterMaxZoom={14}
-                clusterRadius={50}
-              >
-                <Layer {...errorsClusterLayer} />
-                <Layer {...errorsClusterCountLayer} />
-                <Layer {...errorsLayer} />
-                <Layer {...errorsCountLayer} />
-              </Source>
-            )}
 
           {/* Popup */}
           {popupData != null && (
@@ -747,6 +905,7 @@ export const GbfsVisualizationMap = forwardRef<
               key={`${popupData.longitude}-${popupData.latitude}`}
               popupData={popupData}
               pricingPlans={feedData?.pricingPlans ?? []}
+              vehicleTypes={feedData?.vehicleTypes ?? []}
               onClose={() => {
                 setPopupData(null);
               }}
@@ -762,73 +921,92 @@ export const GbfsVisualizationMap = forwardRef<
         </MapGL>
 
         {/* Map Controls Overlay */}
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 8,
-            left: 8,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 0.5,
-            zIndex: 5,
-          }}
-        >
-          <IconButton
-            size='small'
-            onClick={() => {
-              setShowFilterPanel((prev) => !prev);
-            }}
+        {!showFilterPanel && (
+          <Box
             sx={{
-              backgroundColor: 'background.paper',
-              boxShadow: 1,
-              '&:hover': { backgroundColor: 'action.hover' },
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              zIndex: 5,
             }}
           >
-            <FilterList fontSize='small' />
-          </IconButton>
-        </Box>
+            <Tooltip
+              title={t('showFilters')}
+              placement='right'
+              slotProps={TOOLTIP_IN_MAP}
+            >
+              <IconButton
+                size='small'
+                aria-label={t('showFilters')}
+                onClick={() => {
+                  setShowFilterPanel(true);
+                }}
+                sx={MAP_BUTTON_SX}
+              >
+                <FilterList fontSize='small' />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        )}
 
         <Box
           sx={{
             position: 'absolute',
-            top: 8,
-            right: 48,
+            top: 10,
+            right: 50,
             display: 'flex',
             gap: 0.5,
             zIndex: 5,
           }}
         >
           {onRefresh != null && (
-            <IconButton
-              size='small'
-              onClick={onRefresh}
-              disabled={loading}
-              sx={{
-                backgroundColor: 'background.paper',
-                boxShadow: 1,
-                '&:hover': { backgroundColor: 'action.hover' },
-              }}
+            <Tooltip
               title={t('refreshData')}
+              placement='bottom'
+              slotProps={TOOLTIP_IN_MAP}
             >
-              <RefreshIcon fontSize='small' />
-            </IconButton>
+              {/* span: a disabled button can't anchor a tooltip */}
+              <span>
+                <IconButton
+                  size='small'
+                  onClick={onRefresh}
+                  disabled={loading}
+                  aria-label={t('refreshData')}
+                  sx={MAP_BUTTON_SX}
+                >
+                  <RefreshIcon fontSize='small' />
+                </IconButton>
+              </span>
+            </Tooltip>
           )}
-          <IconButton
-            size='small'
-            onClick={toggleFullscreen}
-            sx={{
-              backgroundColor: 'background.paper',
-              boxShadow: 1,
-              '&:hover': { backgroundColor: 'action.hover' },
-            }}
-            title={isFullscreen ? t('exitFullscreen') : t('fullscreen')}
-          >
-            {isFullscreen ? (
-              <FullscreenExit fontSize='small' />
-            ) : (
-              <Fullscreen fontSize='small' />
-            )}
-          </IconButton>
+          {fullscreenControl && !isFullscreen && (
+            <Tooltip
+              title={t('fullscreen')}
+              placement='bottom'
+              slotProps={TOOLTIP_IN_MAP}
+            >
+              <IconButton
+                size='small'
+                onClick={toggleFullscreen}
+                aria-label={t('fullscreen')}
+                sx={MAP_BUTTON_SX}
+              >
+                <Fullscreen fontSize='small' />
+              </IconButton>
+            </Tooltip>
+          )}
+          {/* Always offered in full screen, whoever opened it. */}
+          {isFullscreen && (
+            <Button
+              size='small'
+              variant='contained'
+              startIcon={<CloseIcon />}
+              onClick={toggleFullscreen}
+              sx={{ height: 30 }}
+            >
+              {t('exitFullscreen')}
+            </Button>
+          )}
         </Box>
 
         {/* Loading overlay */}
@@ -863,120 +1041,38 @@ export const GbfsVisualizationMap = forwardRef<
           </Box>
         )}
 
-        {/* Data summary badge with legend */}
+        {/* Legend */}
         {feedData != null && (
           <Box
             sx={{
               position: 'absolute',
-              bottom: 8,
-              left: 8,
-              backgroundColor: 'background.paper',
-              px: 1.5,
-              py: 1,
-              borderRadius: 1,
-              boxShadow: 1,
+              bottom: 10,
+              left: 10,
+              top: 56,
               zIndex: 5,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 0.5,
+              alignItems: 'flex-end',
+              pointerEvents: 'none',
+              '& > *': { pointerEvents: 'auto' },
             }}
           >
-            {feedData.geofencingZones != null &&
-              feedData.geofencingZones.features.length > 0 && (
-                <Typography variant='caption'>
-                  <b>{feedData.geofencingZones.features.length}</b> {t('zones')}
-                </Typography>
+            <GbfsMapLegend
+              feedData={feedData}
+              vehicleCounts={Object.fromEntries(
+                Object.entries(vehiclesByFormFactor).map(([ff, fc]) => [
+                  ff,
+                  fc.features.length,
+                ]),
               )}
-            {feedData.stations.some((s) => !s.is_virtual_station) && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                <Box
-                  sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    backgroundColor: STATION_COLORS.physical,
-                    flexShrink: 0,
-                  }}
-                />
-                <Typography variant='caption'>
-                  <b>
-                    {feedData.stations.filter((s) => !s.is_virtual_station).length}
-                  </b>{' '}
-                  {t('physicalStation')}
-                </Typography>
-              </Box>
-            )}
-            {feedData.stations.some((s) => s.is_virtual_station === true) && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                <Box
-                  sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    backgroundColor: STATION_COLORS.virtual,
-                    flexShrink: 0,
-                  }}
-                />
-                <Typography variant='caption'>
-                  <b>
-                    {feedData.stations.filter((s) => s.is_virtual_station === true).length}
-                  </b>{' '}
-                  {t('virtualStation')}
-                </Typography>
-              </Box>
-            )}
-            {availableFormFactors.map((ff) => {
-              const count = vehiclesByFormFactor[ff]?.features.length ?? 0;
-              if (count === 0) return null;
-              return (
-                <Box
-                  key={ff}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
-                >
-                  <Box
-                    sx={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      backgroundColor:
-                        VEHICLE_FORM_FACTOR_COLORS[ff] ??
-                        VEHICLE_FORM_FACTOR_COLORS.other,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <Typography
-                    variant='caption'
-                    sx={{ textTransform: 'capitalize' }}
-                  >
-                    <b>{count}</b> {ff.replace(/_/g, ' ')}
-                  </Typography>
-                </Box>
-              );
-            })}
-            {(() => {
-              const totalErrors =
-                errorsGeoJSON?.features.reduce(
-                  (sum, f) => sum + (Number(f.properties?.errorCount) || 0),
-                  0,
-                ) ?? 0;
-              if (totalErrors === 0) return null;
-              return (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  <Box
-                    sx={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      backgroundColor: ERROR_COLOR,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <Typography variant='caption'>
-                    <b>{totalErrors}</b> {t('validationErrors')}
-                  </Typography>
-                </Box>
-              );
-            })()}
+              errorCount={
+                filters.showErrors
+                  ? (errorsGeoJSON?.features.reduce(
+                      (sum, f) => sum + (Number(f.properties?.errorCount) || 0),
+                      0,
+                    ) ?? 0)
+                  : 0
+              }
+            />
           </Box>
         )}
       </Box>
