@@ -1,5 +1,6 @@
 import type { LayerProps } from 'react-map-gl/maplibre';
 import type maplibregl from 'maplibre-gl';
+import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl';
 
 // ─── Color Constants ─────────────────────────────────────────────────────────
 
@@ -8,18 +9,12 @@ export const STATION_COLORS = {
   virtual: '#9c27b0', // purple
 } as const;
 
-/** Station marker colors based on vehicle availability relative to capacity */
-export const STATION_CAPACITY_COLORS: Record<string, string> = {
-  high: '#4caf50', // green  — ≥60% available
-  medium: '#ff9800', // orange — 30–59% available
-  low: '#f44336', // red    — 1–29% available
-  empty: '#9e9e9e', // gray   — 0 available
-  unknown: '#1976d2', // blue   — no capacity data
-};
-
 export const VEHICLE_FORM_FACTOR_COLORS: Record<string, string> = {
   bicycle: '#4caf50', // green
   scooter: '#ff9800', // orange
+  // GBFS 2.3+ split scooters into standing and seated.
+  scooter_standing: '#ff9800', // orange
+  scooter_seated: '#fb8c00', // darker orange
   car: '#f44336', // red
   moped: '#ffeb3b', // yellow
   cargo_bicycle: '#8bc34a', // light green
@@ -86,19 +81,7 @@ export function makeStationsUnclusteredLayer(
     source: sourceId,
     filter: ['!', ['has', 'point_count']],
     layout: {
-      'icon-image': [
-        'match',
-        ['get', 'capacity_level'],
-        'high',
-        `${prefix}-high`,
-        'medium',
-        `${prefix}-medium`,
-        'low',
-        `${prefix}-low`,
-        'empty',
-        `${prefix}-empty`,
-        `${prefix}-unknown`,
-      ],
+      'icon-image': prefix,
       'icon-size': 1,
       'icon-allow-overlap': true,
       'icon-anchor': 'center',
@@ -155,7 +138,7 @@ export function makeVehiclesUnclusteredLayer(formFactor: string): LayerProps {
     filter: ['!', ['has', 'point_count']],
     layout: {
       'icon-image': `vehicle-${formFactor}`,
-      'icon-size': 0.70,
+      'icon-size': 0.7,
     },
   };
 }
@@ -222,6 +205,135 @@ export const geofencingOutlineLayer: LayerProps = {
     'line-dasharray': [2, 2],
   },
 };
+
+// ─── Error Badges ────────────────────────────────────────────────────────────
+//
+// Validation errors ride on the marker they belong to, as a red count badge
+// on its top-right, so the marker itself stays visible. Points carry their
+// own `error_count`; clusters sum it (see the sources' clusterProperties).
+
+const HAS_ERRORS: ExpressionSpecification = [
+  '>',
+  ['coalesce', ['get', 'error_count'], 0],
+  0,
+];
+const BADGE_TEXT: ExpressionSpecification = [
+  'case',
+  ['>', ['get', 'error_count'], 99],
+  '99+',
+  ['to-string', ['get', 'error_count']],
+];
+
+/** Sums each point's errors into its cluster. */
+export const ERROR_CLUSTER_PROPERTIES: Record<string, ExpressionSpecification> =
+  {
+    error_count: [
+      '+',
+      ['coalesce', ['get', 'error_count'], 0],
+    ] as unknown as ExpressionSpecification,
+  };
+
+function badgeLayers(
+  id: string,
+  source: string,
+  filter: FilterSpecification,
+  offset: number,
+): LayerProps[] {
+  const translate: [number, number] = [offset, -offset];
+  return [
+    {
+      id,
+      type: 'circle',
+      source,
+      filter,
+      paint: {
+        'circle-color': ERROR_COLOR,
+        'circle-radius': [
+          'step',
+          ['get', 'error_count'],
+          7,
+          10,
+          8.5,
+          100,
+          10.5,
+        ],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#fff',
+        'circle-translate': translate,
+      },
+    },
+    {
+      id: `${id}-count`,
+      type: 'symbol',
+      source,
+      filter,
+      layout: {
+        'text-field': BADGE_TEXT,
+        'text-size': 9,
+        'text-font': ['Open Sans Bold'],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: { 'text-color': '#ffffff', 'text-translate': translate },
+    },
+  ];
+}
+
+/**
+ * Error badges for one station or vehicle source: one for single markers and
+ * one per cluster size, placed on the edge of each bubble.
+ */
+export function makeErrorBadgeLayers(
+  sourceId: string,
+  kind: 'station' | 'vehicle',
+): LayerProps[] {
+  // Cluster radii by size, as in the cluster layers above; marker half-sizes.
+  const [r1, r2, r3] = kind === 'station' ? [18, 24, 32] : [16, 22, 28];
+  const single = kind === 'station' ? 12 : 9;
+  const cluster = (min: number, max: number | null): FilterSpecification =>
+    max != null
+      ? [
+          'all',
+          ['has', 'point_count'],
+          ['>=', ['get', 'point_count'], min],
+          ['<', ['get', 'point_count'], max],
+          HAS_ERRORS,
+        ]
+      : [
+          'all',
+          ['has', 'point_count'],
+          ['>=', ['get', 'point_count'], min],
+          HAS_ERRORS,
+        ];
+  const id = `${sourceId}-error-badge`;
+  return [
+    ...badgeLayers(
+      id,
+      sourceId,
+      ['all', ['!', ['has', 'point_count']], HAS_ERRORS],
+      single,
+    ),
+    ...badgeLayers(`${id}-c1`, sourceId, cluster(0, 10), r1 * 0.72),
+    ...badgeLayers(`${id}-c2`, sourceId, cluster(10, 50), r2 * 0.72),
+    ...badgeLayers(`${id}-c3`, sourceId, cluster(50, null), r3 * 0.72),
+  ];
+}
+
+/**
+ * What a click on a badge means: a badge on a cluster acts as the cluster,
+ * a badge on a marker as the marker. Other layer ids pass through.
+ */
+export function badgeTargetLayer(layerId: string): string {
+  const m = /^(.*)-error-badge(-c\d)?(-count)?$/.exec(layerId);
+  if (m == null) return layerId;
+  const source = m[1];
+  const isCluster = m[2] != null;
+  if (source.startsWith('vehicles-')) {
+    const ff = source.slice('vehicles-'.length);
+    return isCluster ? `vehicles-cluster-${ff}` : `vehicles-unclustered-${ff}`;
+  }
+  return isCluster ? `${source}-cluster` : `${source}-unclustered`;
+}
 
 // ─── Error Overlay Layers ────────────────────────────────────────────────────
 
@@ -337,11 +449,27 @@ async function svgToImageData(
 }
 
 function makeMarkerSvg(iconPath: string, color: string): string {
-  return `<svg fill="#000000" viewBox="0 0 32 32" width="32" height="32" version="1.1" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="16" cy="16" r="14" fill="${color}" stroke="#fff" stroke-width="2"/>
-<path transform="translate(8,8) scale(0.667)" d="${iconPath}" fill="#fff"></path>
+  return `<svg viewBox="0 0 32 32" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+<circle cx="16" cy="16" r="14" fill="${color}" stroke="#fff" stroke-width="2"/>
+<path transform="translate(8,8) scale(0.667)" d="${iconPath}" fill="#fff"/>
 </svg>`;
-} 
+}
+
+/**
+ * Stations are rounded squares so they read apart from free-floating
+ * vehicles (circles). A docking station shows a bike standing on its dock; a
+ * virtual station (no physical dock) shows a pin.
+ */
+function makeStationSvg(color: string, isVirtual: boolean): string {
+  const glyph = isVirtual
+    ? `<path transform="translate(7,6.5) scale(0.75)" d="${ICON_PATHS.other}" fill="#fff"/>`
+    : `<path transform="translate(8,5) scale(0.667)" d="${ICON_PATHS.bicycle}" fill="#fff"/>
+<rect x="7" y="22.5" width="18" height="2.5" rx="1.25" fill="#fff"/>`;
+  return `<svg viewBox="0 0 32 32" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+<rect x="2" y="2" width="28" height="28" rx="8" fill="${color}" stroke="#fff" stroke-width="2"/>
+${glyph}
+</svg>`;
+}
 
 // MUI icon paths (simplified 24x24 viewBox)
 const ICON_PATHS = {
@@ -356,63 +484,64 @@ const ICON_PATHS = {
   // TwoWheeler
   moped:
     'M19 7c0-1.1-.9-2-2-2h-3v2h3v2.65L13.52 14H10V9H6c-2.21 0-4 1.79-4 4v3h2c0 1.66 1.34 3 3 3s3-1.34 3-3h4.48L19 10.35V7zM7 17c-.55 0-1-.45-1-1h2c0 .55-.45 1-1 1zm10-3c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3zm0 4c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z',
-  // LocalParking (station)
-  parking:
-    'M13 3H6v18h4v-6h3c3.31 0 6-2.69 6-6s-2.69-6-6-6zm.2 8H10V7h3.2c1.1 0 2 .9 2 2s-.9 2-2 2z',
   // Place/pin (fallback)
   other:
     'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
 };
 
+/** Every marker the map draws, by MapLibre image name. */
+export const MAP_ICON_SVGS: Record<string, string> = {
+  // Stations: one colour each, docking or virtual.
+  station: makeStationSvg(STATION_COLORS.physical, false),
+  'virtual-station': makeStationSvg(STATION_COLORS.virtual, true),
+  // Vehicles: one colour per form factor.
+  'vehicle-bicycle': makeMarkerSvg(
+    ICON_PATHS.bicycle,
+    VEHICLE_FORM_FACTOR_COLORS.bicycle,
+  ),
+  'vehicle-scooter': makeMarkerSvg(
+    ICON_PATHS.scooter,
+    VEHICLE_FORM_FACTOR_COLORS.scooter,
+  ),
+  'vehicle-scooter_standing': makeMarkerSvg(
+    ICON_PATHS.scooter,
+    VEHICLE_FORM_FACTOR_COLORS.scooter_standing,
+  ),
+  'vehicle-scooter_seated': makeMarkerSvg(
+    ICON_PATHS.scooter,
+    VEHICLE_FORM_FACTOR_COLORS.scooter_seated,
+  ),
+  'vehicle-car': makeMarkerSvg(ICON_PATHS.car, VEHICLE_FORM_FACTOR_COLORS.car),
+  'vehicle-moped': makeMarkerSvg(
+    ICON_PATHS.moped,
+    VEHICLE_FORM_FACTOR_COLORS.moped,
+  ),
+  'vehicle-cargo_bicycle': makeMarkerSvg(
+    ICON_PATHS.bicycle,
+    VEHICLE_FORM_FACTOR_COLORS.cargo_bicycle,
+  ),
+  'vehicle-other': makeMarkerSvg(
+    ICON_PATHS.other,
+    VEHICLE_FORM_FACTOR_COLORS.other,
+  ),
+};
+
+/** A map marker as an image URL, so the legend shows the same icon. */
+export function mapIconUrl(name: string): string {
+  const svg = MAP_ICON_SVGS[name] ?? MAP_ICON_SVGS['vehicle-other'];
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 /** Register all custom marker icons on the MapLibre map instance */
 export async function registerMapIcons(map: maplibregl.Map): Promise<void> {
   const size = 32;
-  const icons: Array<[string, string]> = [
-    // Station icons – colored by availability / capacity ratio
-    [
-      'station-high',
-      makeMarkerSvg(ICON_PATHS.parking, STATION_CAPACITY_COLORS.high),
-    ],
-    [
-      'station-medium',
-      makeMarkerSvg(ICON_PATHS.parking, STATION_CAPACITY_COLORS.medium),
-    ],
-    [
-      'station-low',
-      makeMarkerSvg(ICON_PATHS.parking, STATION_CAPACITY_COLORS.low),
-    ],
-    [
-      'station-empty',
-      makeMarkerSvg(ICON_PATHS.parking, STATION_CAPACITY_COLORS.empty),
-    ],
-    [
-      'station-unknown',
-      makeMarkerSvg(ICON_PATHS.parking, STATION_CAPACITY_COLORS.unknown),
-    ],
-    // Virtual station icons – always purple, same capacity levels
-    ['virtual-station-high', makeMarkerSvg(ICON_PATHS.parking, STATION_COLORS.virtual)],
-    ['virtual-station-medium', makeMarkerSvg(ICON_PATHS.parking, STATION_COLORS.virtual)],
-    ['virtual-station-low', makeMarkerSvg(ICON_PATHS.parking, STATION_COLORS.virtual)],
-    ['virtual-station-empty', makeMarkerSvg(ICON_PATHS.parking, STATION_COLORS.virtual)],
-    ['virtual-station-unknown', makeMarkerSvg(ICON_PATHS.parking, STATION_COLORS.virtual)],
-    // Vehicle icons – unique color per form factor
-    ['vehicle-bicycle', makeMarkerSvg(ICON_PATHS.bicycle, VEHICLE_FORM_FACTOR_COLORS.bicycle)],
-    ['vehicle-scooter', makeMarkerSvg(ICON_PATHS.scooter, VEHICLE_FORM_FACTOR_COLORS.scooter)],
-    ['vehicle-car', makeMarkerSvg(ICON_PATHS.car, VEHICLE_FORM_FACTOR_COLORS.car)],
-    ['vehicle-moped', makeMarkerSvg(ICON_PATHS.moped, VEHICLE_FORM_FACTOR_COLORS.moped)],
-    [
-      'vehicle-cargo_bicycle',
-      makeMarkerSvg(ICON_PATHS.bicycle, VEHICLE_FORM_FACTOR_COLORS.cargo_bicycle),
-    ],
-    ['vehicle-other', makeMarkerSvg(ICON_PATHS.other, VEHICLE_FORM_FACTOR_COLORS.other)],
-  ];
-
-  const imagePromises = icons.map(async ([name, svg]) => {
-    const imgData = await svgToImageData(svg, size);
-    if (!map.hasImage(name)) {
-      map.addImage(name, imgData, { sdf: false });
-    }
-  });
-
+  const imagePromises = Object.entries(MAP_ICON_SVGS).map(
+    async ([name, svg]) => {
+      const imgData = await svgToImageData(svg, size);
+      if (!map.hasImage(name)) {
+        map.addImage(name, imgData, { sdf: false });
+      }
+    },
+  );
   await Promise.all(imagePromises);
 }

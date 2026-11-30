@@ -139,7 +139,9 @@ export function parseStationStatuses(
     (s: Record<string, unknown>): GbfsStationStatus => ({
       station_id: String(s.station_id ?? ''),
       num_bikes_available:
-        s.num_bikes_available != null ? Number(s.num_bikes_available) : undefined,
+        s.num_bikes_available != null
+          ? Number(s.num_bikes_available)
+          : undefined,
       num_docks_available:
         s.num_docks_available != null
           ? Number(s.num_docks_available)
@@ -177,42 +179,43 @@ export function mergeStationsWithStatus(
 
 // ─── Vehicle Parsing ─────────────────────────────────────────────────────────
 
+/** Free-floating vehicles have a position; docked ones report 0, 0. */
+export function hasPosition(v: { lat: number; lon: number }): boolean {
+  return v.lat !== 0 || v.lon !== 0;
+}
+
 /**
  * Parse free-floating vehicles from free_bike_status (v1.x–2.x) or vehicle_status (v3.0).
  */
 export function parseVehicles(data: Record<string, unknown>): GbfsVehicle[] {
   // v1.x–2.x uses "bikes", v3.0 uses "vehicles"
   const vehicles = extractDataArray(data, ['vehicles', 'bikes']);
-  return vehicles
-    .filter((v: Record<string, unknown>) => {
-      // Only include free-floating (not docked) vehicles
-      const lat = Number(v.lat ?? 0);
-      const lon = Number(v.lon ?? 0);
-      return lat !== 0 || lon !== 0;
-    })
-    .map(
-      (v: Record<string, unknown>): GbfsVehicle => ({
-        vehicle_id: String(v.vehicle_id ?? v.bike_id ?? ''),
-        lat: Number(v.lat ?? 0),
-        lon: Number(v.lon ?? 0),
-        is_reserved: v.is_reserved === true || v.is_reserved === 1,
-        is_disabled: v.is_disabled === true || v.is_disabled === 1,
-        vehicle_type_id:
-          v.vehicle_type_id != null ? String(v.vehicle_type_id) : undefined,
-        pricing_plan_id:
-          v.pricing_plan_id != null ? String(v.pricing_plan_id) : undefined,
-        current_fuel_percent:
-          v.current_fuel_percent != null
-            ? Number(v.current_fuel_percent)
-            : undefined,
-        current_range_meters:
-          v.current_range_meters != null
-            ? Number(v.current_range_meters)
-            : undefined,
-        station_id: v.station_id != null ? String(v.station_id) : undefined,
-        _raw: v,
-      }),
-    );
+  // Every vehicle is kept, so feedData.vehicles[i] is the file's entry i
+  // (validation errors point at file indices). Docked vehicles have no
+  // position; the map skips them (see hasPosition).
+  return vehicles.map(
+    (v: Record<string, unknown>): GbfsVehicle => ({
+      vehicle_id: String(v.vehicle_id ?? v.bike_id ?? ''),
+      lat: Number(v.lat ?? 0),
+      lon: Number(v.lon ?? 0),
+      is_reserved: v.is_reserved === true || v.is_reserved === 1,
+      is_disabled: v.is_disabled === true || v.is_disabled === 1,
+      vehicle_type_id:
+        v.vehicle_type_id != null ? String(v.vehicle_type_id) : undefined,
+      pricing_plan_id:
+        v.pricing_plan_id != null ? String(v.pricing_plan_id) : undefined,
+      current_fuel_percent:
+        v.current_fuel_percent != null
+          ? Number(v.current_fuel_percent)
+          : undefined,
+      current_range_meters:
+        v.current_range_meters != null
+          ? Number(v.current_range_meters)
+          : undefined,
+      station_id: v.station_id != null ? String(v.station_id) : undefined,
+      _raw: v,
+    }),
+  );
 }
 
 // ─── Vehicle Types Parsing ───────────────────────────────────────────────────
@@ -251,7 +254,8 @@ export function parsePricingPlans(
       name: resolveName(p.name, ''),
       currency: String(p.currency ?? ''),
       price: Number(p.price ?? 0),
-      description: p.description != null ? resolveName(p.description, '') : undefined,
+      description:
+        p.description != null ? resolveName(p.description, '') : undefined,
       is_taxable: p.is_taxable === true,
       url: p.url != null ? String(p.url) : undefined,
       _raw: p,
@@ -356,8 +360,10 @@ export function buildGbfsFeedData(
     systemInfo = {
       system_id:
         sysData.system_id != null ? String(sysData.system_id) : undefined,
-      name: sysData.name != null ? String(sysData.name) : undefined,
-      operator: sysData.operator != null ? String(sysData.operator) : undefined,
+      // Localized in v3.0 ([{ text, language }]), plain strings before.
+      name: sysData.name != null ? resolveName(sysData.name) : undefined,
+      operator:
+        sysData.operator != null ? resolveName(sysData.operator) : undefined,
       timezone: sysData.timezone != null ? String(sysData.timezone) : undefined,
       language: sysData.language != null ? String(sysData.language) : undefined,
     };

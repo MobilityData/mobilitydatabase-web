@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useGbfsAuth, AuthTypeEnum } from '../../../context/GbfsAuthProvider';
+import { useGbfsFetchJson } from './useGbfsFetchJson';
 import {
   parseAutoDiscovery,
   buildGbfsFeedData,
@@ -10,7 +10,6 @@ import {
 import type {
   GbfsFeedData,
   GbfsFeedUrls,
-  GbfsProxyRequest,
 } from '../../../services/gbfs/gbfs-feed-types';
 
 interface UseGbfsFeedDataResult {
@@ -21,158 +20,19 @@ interface UseGbfsFeedDataResult {
 }
 
 /**
- * Tracks which origins support CORS (direct fetch) vs. those that don't.
- * Persisted across hook re-renders but cleared on page reload.
- */
-const corsCache = new Map<string, boolean>();
-
-function getOrigin(url: string): string {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return '';
-  }
-}
-
-/**
  * Fetches and parses GBFS feed data from an auto-discovery URL.
- * Tries direct client-side fetch first; falls back to server proxy on CORS failure.
- * Reuses auth context from the GBFS validator.
+ * Files load through useGbfsFetchJson (direct, or the proxy for CORS-blocked
+ * or authenticated feeds).
  */
 export function useGbfsFeedData(
   autoDiscoveryUrl: string | null,
 ): UseGbfsFeedDataResult {
-  const { auth } = useGbfsAuth();
   const [feedData, setFeedData] = useState<GbfsFeedData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const hasAuth = auth != null;
-
-  const buildProxyAuth = useCallback(():
-    | GbfsProxyRequest['auth']
-    | undefined => {
-    if (auth == null) return undefined;
-
-    if (auth.authType === AuthTypeEnum.BASIC && 'username' in auth) {
-      return {
-        type: 'basic',
-        username: auth.username,
-        password: auth.password,
-      };
-    }
-    if (auth.authType === AuthTypeEnum.BEARER && 'token' in auth) {
-      return { type: 'bearer', token: auth.token };
-    }
-    if (
-      auth.authType === AuthTypeEnum.OAUTH &&
-      'clientId' in auth &&
-      'clientSecret' in auth &&
-      'tokenUrl' in auth
-    ) {
-      return {
-        type: 'oauth',
-        clientId: auth.clientId,
-        clientSecret: auth.clientSecret,
-        tokenUrl: auth.tokenUrl,
-      };
-    }
-    return undefined;
-  }, [auth]);
-
-  const fetchViaProxy = useCallback(
-    async (
-      url: string,
-      signal: AbortSignal,
-    ): Promise<Record<string, unknown>> => {
-      const proxyBody: GbfsProxyRequest = {
-        url,
-        auth: buildProxyAuth(),
-      };
-      const response = await fetch('/api/gbfs-proxy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(proxyBody),
-        signal,
-      });
-
-      if (!response.ok) {
-        const errData = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(errData.error ?? `Proxy returned ${response.status}`);
-      }
-
-      return (await response.json()) as Record<string, unknown>;
-    },
-    [buildProxyAuth],
-  );
-
-  /**
-   * Fetch JSON with CORS-aware fallback:
-   * 1. If auth is configured, always use the proxy (credentials shouldn't be sent directly)
-   * 2. If we already know the origin blocks CORS, skip to proxy
-   * 3. Try direct fetch; on success mark origin as CORS-friendly
-   * 4. On TypeError (CORS/network failure), mark origin and fall back to proxy
-   */
-  const fetchJson = useCallback(
-    async (
-      url: string,
-      signal: AbortSignal,
-    ): Promise<Record<string, unknown>> => {
-      // Always proxy when auth is configured — don't leak credentials
-      if (hasAuth) {
-        return await fetchViaProxy(url, signal);
-      }
-
-      const origin = getOrigin(url);
-
-      // Known CORS-blocked origin — skip straight to proxy
-      if (corsCache.get(origin) === false) {
-        return await fetchViaProxy(url, signal);
-      }
-
-      // Known CORS-friendly origin — fetch directly
-      if (corsCache.get(origin) === true) {
-        const response = await fetch(url, {
-          headers: { Accept: 'application/json' },
-          signal,
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        return (await response.json()) as Record<string, unknown>;
-      }
-
-      // Unknown origin — try direct, fall back to proxy
-      try {
-        const response = await fetch(url, {
-          headers: { Accept: 'application/json' },
-          signal,
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        const data = (await response.json()) as Record<string, unknown>;
-        corsCache.set(origin, true);
-        return data;
-      } catch (err) {
-        // Re-throw abort errors — not a CORS issue
-        if (err instanceof DOMException && err.name === 'AbortError') throw err;
-
-        // TypeError is what browsers throw for CORS/network failures
-        if (err instanceof TypeError) {
-          corsCache.set(origin, false);
-          return await fetchViaProxy(url, signal);
-        }
-
-        // HTTP errors (non-ok status) — not CORS, don't fall back
-        throw err;
-      }
-    },
-    [hasAuth, fetchViaProxy],
-  );
+  const fetchJson = useGbfsFetchJson();
 
   const fetchFeedData = useCallback(async () => {
     if (autoDiscoveryUrl == null || autoDiscoveryUrl.trim() === '') return;

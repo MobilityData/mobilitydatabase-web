@@ -1,5 +1,6 @@
 import type { ValidationResult } from '../../store/gbfs-validator-reducer';
 import type { GbfsFeedData } from '../../services/gbfs/gbfs-feed-types';
+import { withoutLanguageRepeats } from './errorGrouping';
 
 /**
  * Maps validation errors to geographic locations (stations/vehicles) so
@@ -27,7 +28,8 @@ export function buildErrorGeoJSON(
     }
   >();
 
-  const files = validationResult.summary?.files ?? [];
+  // Each distinct error once, not once per language copy of its file.
+  const files = withoutLanguageRepeats(validationResult.summary?.files ?? []);
 
   for (const file of files) {
     if (file.errors == null || file.errors.length === 0) continue;

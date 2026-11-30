@@ -1,3 +1,4 @@
+import { VEHICLE_FORM_FACTOR_COLORS } from './GbfsVisualizationMap.layers';
 import Supercluster from 'supercluster';
 import type {
   GbfsStationWithStatus,
@@ -8,15 +9,12 @@ import type { GbfsMapFilters } from './GbfsMap/GbfsMapFilterPanel';
 
 // ─── GeoJSON Feature Builders ────────────────────────────────────────────────
 
-function computeCapacityLevel(station: GbfsStationWithStatus): string {
-  const capacity = station.capacity ?? 0;
-  const available = station.status?.num_bikes_available;
-  if (capacity === 0 || available == null) return 'unknown';
-  const ratio = available / capacity;
-  if (ratio >= 0.6) return 'high';
-  if (ratio >= 0.3) return 'medium';
-  if (available > 0) return 'low';
-  return 'empty';
+/**
+ * The form factor the map can draw: one it has an icon and colour for, else
+ * "other", so vehicles of a new or misspelled form factor still show.
+ */
+export function knownFormFactor(formFactor: string): string {
+  return formFactor in VEHICLE_FORM_FACTOR_COLORS ? formFactor : 'other';
 }
 
 export function stationsToGeoJSON(
@@ -47,7 +45,6 @@ export function stationsToGeoJSON(
           is_virtual: station.is_virtual_station === true,
           has_area: station.station_area != null,
           capacity: station.capacity ?? null,
-          capacity_level: computeCapacityLevel(station),
           bikes_available: station.status?.num_bikes_available ?? null,
           docks_available: station.status?.num_docks_available ?? null,
           is_renting: station.status?.is_renting ?? true,
@@ -55,7 +52,9 @@ export function stationsToGeoJSON(
           is_installed: station.status?.is_installed ?? true,
           address: station.address ?? '',
           rental_methods: JSON.stringify(station.rental_methods ?? []),
-          vehicle_types_available: JSON.stringify(station.status?.vehicle_types_available ?? null),
+          vehicle_types_available: JSON.stringify(
+            station.status?.vehicle_types_available ?? null,
+          ),
           _raw: JSON.stringify(station._raw),
           _raw_status: JSON.stringify(station.status?._raw ?? {}),
         },
@@ -82,7 +81,8 @@ export function vehiclesToGeoJSON(
             ? typeMap.get(v.vehicle_type_id)
             : undefined;
         const formFactor = vType?.form_factor ?? 'other';
-        if (!filters.vehicleFormFactors[formFactor]) return false;
+        if (filters.vehicleFormFactors[knownFormFactor(formFactor)] === false)
+          return false;
         return true;
       })
       .map((vehicle) => {
@@ -99,7 +99,7 @@ export function vehiclesToGeoJSON(
           },
           properties: {
             id: vehicle.vehicle_id,
-            form_factor: vType?.form_factor ?? 'other',
+            form_factor: knownFormFactor(vType?.form_factor ?? 'other'),
             propulsion_type: vType?.propulsion_type ?? '',
             vehicle_type_name: vType?.name ?? '',
             is_reserved: vehicle.is_reserved,

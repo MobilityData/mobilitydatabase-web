@@ -1,58 +1,65 @@
+'use client';
+
+// The details of one validation error. The header is the data path, and each
+// step of it is a stop the code can zoom out to (the field's record, the list
+// it sits in, the whole file). The code is the body: the offending line is
+// marked, and what is expected is written in right under it. The technical
+// details (rule, data path, schema path) sit below, ready to copy.
+
+import {
+  ChevronRight,
+  Close,
+  ExpandLess,
+  ExpandMore,
+  Map as MapIcon,
+  OpenInNew,
+  Share,
+  Update,
+} from '@mui/icons-material';
 import {
   Box,
   Button,
-  Chip,
-  CircularProgress,
+  ButtonBase,
+  Collapse,
   Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  IconButton,
   Link,
   Tooltip,
   Typography,
-  useTheme,
-  IconButton,
   useMediaQuery,
+  useTheme,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import { OpenInNew } from '@mui/icons-material';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { type components } from '../../../services/feeds/gbfs-validator-types';
+import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
+import { getPointerSegments, resolveJsonPointer } from '../errorDetailsUtils';
+import type { FileError } from '../errorGrouping';
+import { cleanMessage } from '../errorLabel';
+import { AllowedValues } from './errorDetails/AllowedValues';
+import { specLink } from './errorDetails/specLink';
+import { CodeStatus, CopyButton } from './errorDetails/CodeStatus';
+import { CodeView, MONO, snippetBounds, tint } from './errorDetails/CodeView';
 import {
-  resolveJsonPointer,
-  getPointerSegments,
-  getMissingKeyFromMessage,
-  type JSONValue,
-} from '../errorDetailsUtils';
-import {
-  getCachedJson,
-  setCachedJson,
-  clearExpiredCaches,
-} from './gbfsContextCache';
-import { useGbfsAuth } from '../../../context/GbfsAuthProvider';
-import { removePathFromMessage } from '../errorGrouping';
-import {
-  dialogTitleSx,
-  highlightedPreSx,
-  highlightedContainerSx,
-  highlightedTitleSx,
-  highlightedInnerSx,
-  entryRowSx,
-  keyTypographySx,
-  listItemSx,
-  valueTypographySx,
-  outlinePreSx,
-  ValidationErrorPathStyles,
-} from '../ValidationReport.styles';
-import DataObjectIcon from '@mui/icons-material/DataObject';
+  formatJsonLines,
+  recordPointer,
+  targetRange,
+} from './errorDetails/jsonLines';
+import { type ErrorTarget, useErrorView } from './errorDetails/useErrorView';
 
-export type FileError = components['schemas']['FileError'];
+const TITLE_ID = 'gbfs-error-details-title';
+/** Containers bigger than this collapse to one line when zoomed out. */
+const COLLAPSE_OVER = 8;
+const MAX_LINES = 60;
+
+const pointerOf = (segs: string[], depth: number): string =>
+  depth === 0 ? '' : `/${segs.slice(0, depth).join('/')}`;
+
+const stopSx = {
+  px: 0.75,
+  py: 0.25,
+  borderRadius: '6px',
+  color: 'error.main',
+  fontWeight: 700,
+  borderColor: 'error.main',
+} as const;
 
 interface ErrorDetailsDialogProps {
   open: boolean;
@@ -60,7 +67,25 @@ interface ErrorDetailsDialogProps {
   fileName: string;
   fileUrl?: string;
   error: FileError | null;
+  /** The file's JSON schema from the validation result (enum values). */
+  schema?: unknown;
+  /** The file's GBFS version, for the link to its documentation. */
+  specVersion?: string | null;
+  /** Shows "See on map" when set: the error's record has a place on the map. */
+  onSeeOnMap?: () => void;
+  /** Shows "Share": a link that reopens this error's details. */
+  onShare?: () => void;
 }
+
+const parseFound = (found: string | undefined): string => {
+  if (found == null) return '';
+  try {
+    const v: unknown = JSON.parse(found);
+    return typeof v === 'string' ? v : found;
+  } catch {
+    return found;
+  }
+};
 
 export function ErrorDetailsDialog({
   open,
@@ -68,207 +93,151 @@ export function ErrorDetailsDialog({
   fileName,
   fileUrl,
   error,
-}: ErrorDetailsDialogProps): React.ReactElement | null {
+  schema,
+  specVersion,
+  onSeeOnMap,
+  onShare,
+}: ErrorDetailsDialogProps): ReactElement {
   const theme = useTheme();
-  const offendingRef = useRef<HTMLDivElement | null>(null);
-  const { buildAuthHeaders } = useGbfsAuth();
-  const [loadingContext, setLoadingContext] = useState<boolean>(false);
-  const [contextData, setContextData] = useState<JSONValue | null>(null);
-  const [parentContextData, setParentContextData] = useState<JSONValue | null>(
-    null,
+  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const target = useMemo<ErrorTarget | null>(
+    () => (error != null ? { fileName, fileUrl, error, schema } : null),
+    [fileName, fileUrl, error, schema],
   );
-  const [contextError, setContextError] = useState<string | null>(null);
-  const [lastPointerSegment, setLastPointerSegment] = useState<string | null>(
-    null,
+  const view = useErrorView(target);
+  const { facts, json, recordInfo } = view;
+  const [detailsOpen, setDetailsOpen] = useState(true);
+
+  // The path, and how far out the code is zoomed along it. The default stop
+  // is the record the error belongs to (`/data/stations/12`).
+  const pointer = facts?.pointer ?? '';
+  const missingKey = facts?.missingKey ?? null;
+  const segs = useMemo(() => getPointerSegments(pointer), [pointer]);
+  const recordDepth = getPointerSegments(recordPointer(pointer)).length;
+  const [zoom, setZoom] = useState<number | null>(null);
+  // A missing key's path ends at the object that lacks it, so that object is
+  // still a stop; otherwise the last segment is the field itself.
+  const maxDepth =
+    missingKey != null ? segs.length : Math.max(0, segs.length - 1);
+  const depth = Math.min(zoom ?? recordDepth, maxDepth);
+  const levelPointer = pointerOf(segs, depth);
+
+  const lines = useMemo(() => {
+    if (json == null) return [];
+    const value = resolveJsonPointer(json, levelPointer);
+    if (value === undefined) return [];
+    return formatJsonLines(value, {
+      basePointer: levelPointer,
+      focus: pointer,
+      collapseOver: COLLAPSE_OVER,
+      missingKey,
+    });
+  }, [json, levelPointer, pointer, missingKey]);
+  const range = useMemo(
+    () => targetRange(lines, pointer, missingKey),
+    [lines, pointer, missingKey],
   );
-  const [lastArrayIndex, setLastArrayIndex] = useState<number | null>(null);
-  const fullScreen = useMediaQuery(theme.breakpoints.down('md'));
+  const bounds = snippetBounds(
+    lines.length,
+    { start: 0, end: Math.max(0, lines.length - 1) },
+    range,
+    MAX_LINES,
+  );
+  const problem = cleanMessage(facts?.problem ?? '');
+  // Capitalize the validator's sentence, but never the feed's own value:
+  // enum titles lead with the rejected value, quoted (even when empty).
+  const found = parseFound(facts?.found);
+  const title =
+    facts?.keyword === 'enum' && facts.found != null
+      ? `${facts.found} is not a valid enum value`
+      : problem === ''
+        ? 'Validation error'
+        : found !== '' && problem.startsWith(found)
+          ? problem
+          : `${problem.charAt(0).toUpperCase()}${problem.slice(1)}`;
+  const errorKey = `${fileName}${error?.instancePath ?? ''}`;
 
-  const loadContextData = useCallback(async (): Promise<void> => {
-    if (fileUrl == null || fileUrl === '' || error == null) return;
-    try {
-      setLoadingContext(true);
-      setContextError(null);
-      setContextData(null);
-      setParentContextData(null);
-      setLastPointerSegment(null);
-      setLastArrayIndex(null);
-      clearExpiredCaches();
-      const cachedJson = getCachedJson(fileUrl);
-      let json: JSONValue;
-      if (cachedJson != null) {
-        json = cachedJson;
-      } else {
-        const fetchOptions: RequestInit = { credentials: 'omit' };
-        const authHeaders = await buildAuthHeaders();
-        if (authHeaders != null) {
-          fetchOptions.headers = authHeaders;
-        }
-        const resp = await fetch(fileUrl, fetchOptions);
-        if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}`);
-        }
-        json = await resp.json();
-        setCachedJson(fileUrl, json);
-      }
-      const segs = getPointerSegments(error.instancePath ?? '/');
-      const lastSeg = segs.length > 0 ? segs[segs.length - 1] : null;
-      const isIndex = lastSeg != null && /^\d+$/.test(lastSeg);
-      const displayParentSegs = isIndex ? segs.slice(0, -2) : segs.slice(0, -1);
-      const highlightKey = isIndex
-        ? segs.length >= 2
-          ? segs[segs.length - 2]
-          : null
-        : lastSeg;
-      const parentPointer = '/' + displayParentSegs.join('/');
-      const parentVal = resolveJsonPointer(json, parentPointer);
-      const value = resolveJsonPointer(json, error.instancePath);
-      setParentContextData((parentVal ?? null) as JSONValue | null);
-      setLastPointerSegment(highlightKey);
-      setLastArrayIndex(isIndex && lastSeg != null ? Number(lastSeg) : null);
-      setContextData((value ?? null) as JSONValue | null);
-    } catch (e) {
-      let errorMessage = 'Failed to load data (possible CORS)';
-      if (e instanceof Error) {
-        errorMessage = e.message;
-      }
-      setContextError(errorMessage);
-    } finally {
-      setLoadingContext(false);
-    }
-  }, [fileUrl, error, buildAuthHeaders]);
+  const hint =
+    facts?.allowed != null ? (
+      <AllowedValues
+        allowed={facts.allowed}
+        found={parseFound(facts.found)}
+        suggestion={facts.suggestion}
+      />
+    ) : facts?.expected != null || facts?.suggestion != null ? (
+      <>
+        {facts.expected != null && (
+          <>
+            Expected{' '}
+            <Box component='b' sx={{ color: 'text.primary' }}>
+              {facts.expected}
+            </Box>
+            {facts.expectedNote != null ? ` (${facts.expectedNote})` : ''}
+          </>
+        )}
+        {facts.suggestion != null && (
+          <>
+            {facts.expected != null ? ' · try ' : 'Try '}
+            <Box
+              component='code'
+              sx={{ fontFamily: MONO, color: 'success.main', fontWeight: 700 }}
+            >
+              {facts.suggestion}
+            </Box>
+          </>
+        )}
+      </>
+    ) : null;
 
-  useEffect(() => {
-    // Reset state whenever opening a new error
-    if (open) {
-      setLoadingContext(false);
-      setContextData(null);
-      setParentContextData(null);
-      setContextError(null);
-      setLastPointerSegment(null);
-      setLastArrayIndex(null);
-      void loadContextData();
-    }
-  }, [open, loadContextData]);
+  const docs = specLink(fileName, specVersion);
 
-  useEffect(() => {
-    if (!open) return;
-    if (loadingContext) return;
-    if (offendingRef.current != null) {
-      offendingRef.current?.scrollIntoView?.({
-        block: 'center',
-        behavior: 'smooth',
-      });
-    }
-  }, [
-    open,
-    loadingContext,
-    parentContextData,
-    contextData,
-    lastPointerSegment,
-    lastArrayIndex,
-  ]);
-
-  const [isEnum, isType, isPattern, isMinimum] = useMemo(() => {
-    const keywordLower = (error?.keyword ?? '').toLowerCase();
-    return [
-      keywordLower === 'enum',
-      keywordLower === 'type',
-      keywordLower === 'pattern',
-      keywordLower === 'minimum',
-    ];
-  }, [error?.keyword]);
-
-  const formatJson = (value: unknown, spaces = 2): string => {
-    try {
-      return typeof value === 'string'
-        ? JSON.stringify(value)
-        : JSON.stringify(value, null, spaces);
-    } catch {
-      return String(value);
-    }
-  };
-
-  const renderHighlightedObject = (
-    obj: JSONValue,
-    key: string | null,
-    arrayIndex?: number | null,
-  ): React.ReactElement => {
-    if (obj == null || typeof obj !== 'object' || Array.isArray(obj)) {
-      return (
-        <Box component='pre' sx={highlightedPreSx}>
-          {formatJson(obj, 2)}
-        </Box>
-      );
-    }
-
-    const entries = Object.entries(obj as Record<string, JSONValue>);
-
+  const crumbs: ReactNode[] = [`${fileName}.json`, ...segs].map((seg, i) => {
+    const isField = missingKey == null && i === segs.length;
+    const isLevel = i === depth;
+    const label = /^\d+$/.test(seg) ? `[${seg}]` : seg;
     return (
-      <Box sx={highlightedContainerSx}>
-        <Box sx={highlightedTitleSx}>
-          <DataObjectIcon />
-          <Typography sx={{ fontWeight: 'bold' }}>
-            {error?.instancePath}
-          </Typography>
-        </Box>
-
-        <Box sx={highlightedInnerSx}>
-          {entries.map(([k, v]) => {
-            const isHitProp = key != null && k === key;
-            const rowProps =
-              isHitProp && arrayIndex == null ? { ref: offendingRef } : {};
-            return (
-              <Tooltip
-                key={k}
-                title={
-                  isHitProp
-                    ? removePathFromMessage(
-                        error?.message ?? '',
-                        error?.instancePath ?? '',
-                      ).replace(': ', '')
-                    : ''
-                }
-                placement='top-start'
-              >
-                <Box {...rowProps} sx={entryRowSx(theme, isHitProp)}>
-                  <Typography
-                    component='span'
-                    sx={keyTypographySx(theme, isHitProp)}
-                  >
-                    {k}:
-                  </Typography>
-
-                  {Array.isArray(v) ? (
-                    <Box component='ol' sx={{ m: 0, pl: 2 }}>
-                      {v.map((item, idx) => {
-                        const isOffender =
-                          isHitProp && arrayIndex != null && idx === arrayIndex;
-                        return (
-                          <Box
-                            key={idx}
-                            sx={listItemSx(theme, isOffender)}
-                            component='li'
-                            ref={isOffender ? offendingRef : undefined}
-                          >
-                            {formatJson(item, 0)}
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  ) : (
-                    <Typography component='span' sx={valueTypographySx}>
-                      {formatJson(v, 0)}
-                    </Typography>
-                  )}
-                </Box>
-              </Tooltip>
-            );
-          })}
-        </Box>
+      <Box key={`${i}-${seg}`} sx={{ display: 'inline-flex' }}>
+        {i > 0 && (
+          <ChevronRight
+            sx={{ fontSize: 16, color: 'text.disabled', mx: 0.25 }}
+          />
+        )}
+        {isField ? (
+          <Box component='span' sx={{ ...stopSx, border: '1px solid' }}>
+            {label}
+          </Box>
+        ) : (
+          <Tooltip
+            title={isLevel ? 'Showing this level' : 'Zoom out to here'}
+            placement='top'
+          >
+            <ButtonBase
+              onClick={() => {
+                setZoom(i);
+              }}
+              aria-pressed={isLevel}
+              sx={{
+                fontFamily: 'inherit',
+                fontSize: 'inherit',
+                px: 0.75,
+                py: 0.25,
+                borderRadius: '6px',
+                color: isLevel ? 'primary.main' : 'text.secondary',
+                fontWeight: isLevel ? 700 : 400,
+                backgroundColor: isLevel ? 'action.selected' : 'transparent',
+                transition: 'background-color 150ms ease-out',
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': { backgroundColor: 'action.hover' },
+                },
+              }}
+            >
+              {label}
+            </ButtonBase>
+          </Tooltip>
+        )}
       </Box>
     );
-  };
+  });
 
   return (
     <Dialog
@@ -276,225 +245,315 @@ export function ErrorDetailsDialog({
       onClose={onClose}
       maxWidth='md'
       fullWidth
-      PaperProps={{
-        sx: { backgroundColor: theme.vars.palette.background.default },
-      }}
       fullScreen={fullScreen}
+      aria-labelledby={TITLE_ID}
+      PaperProps={{
+        elevation: 0,
+        sx: {
+          backgroundColor: 'background.default',
+          borderRadius: fullScreen ? 0 : '6px',
+          border: '1px solid',
+          borderColor: 'divider',
+        },
+      }}
     >
-      <DialogTitle sx={dialogTitleSx}>
-        <Typography variant='h6'>
-          Validation error in {fileName}.json
-        </Typography>
-        <IconButton aria-label='close' onClick={onClose} size='small'>
-          <CloseIcon fontSize='small' />
-        </IconButton>
-      </DialogTitle>
-      <DialogContent dividers>
-        {error != null && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Box width={'100%'}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ color: theme.vars.palette.text.secondary }}
-                >
-                  Instance path
-                </Typography>
-                <code style={ValidationErrorPathStyles(theme)}>
-                  {error.instancePath ?? '#'}
-                </code>
-              </Box>
-              <Box width={'100%'}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{
-                    color: theme.vars.palette.text.secondary,
-                    width: '100%',
-                  }}
-                >
-                  Schema path
-                </Typography>
-                <code style={ValidationErrorPathStyles(theme)}>
-                  {error.schemaPath ?? '#'}
-                </code>
-              </Box>
-              <Box sx={{ mt: 2, width: '100%' }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{
-                    color: theme.vars.palette.text.secondary,
-                    width: '100%',
-                  }}
-                >
-                  Error Message
-                </Typography>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    width: '100%',
-                    alignItems: 'center',
-                    gap: 2,
-                    flexWrap: { xs: 'wrap', sm: 'nowrap' },
-                  }}
-                >
-                  <Chip size='small' color='error' label={error.keyword} />
-                  <Typography variant='subtitle1'>
-                    {removePathFromMessage(
-                      error.message,
-                      error.instancePath,
-                    ).replace(': ', '')}
-                  </Typography>
-                </Box>
+      {/* Header: the path as zoom stops, then the problem and its record */}
+      <Box
+        sx={{ px: 3, pt: 2.5, display: 'flex', gap: 1, alignItems: 'start' }}
+      >
+        <Box
+          component='nav'
+          aria-label='Data path'
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            rowGap: 0.5,
+            fontFamily: MONO,
+            fontSize: 14,
+            '& > div': { alignItems: 'center' },
+          }}
+        >
+          {crumbs}
+          {missingKey != null && (
+            <Box sx={{ display: 'inline-flex' }}>
+              <ChevronRight
+                sx={{ fontSize: 16, color: 'text.disabled', mx: 0.25 }}
+              />
+              <Box component='span' sx={{ ...stopSx, border: '1px dashed' }}>
+                {missingKey}
               </Box>
             </Box>
+          )}
+        </Box>
+        <IconButton aria-label='Close' onClick={onClose} size='small'>
+          <Close fontSize='small' />
+        </IconButton>
+      </Box>
 
-            {fileUrl != null && fileUrl !== '' && (
-              <Box sx={{ mt: 1 }}>
-                <Box>
-                  {loadingContext ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <CircularProgress size={18} />
-                      <Typography variant='body2'>Loading…</Typography>
-                    </Box>
-                  ) : contextError != null && contextError !== '' ? (
-                    <Typography variant='body2' color='error'>
-                      {contextError}
-                    </Typography>
-                  ) : (
-                    (contextData !== null || parentContextData !== null) && (
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 1,
-                        }}
-                      >
-                        {/* Issue highlight */}
-                        {(() => {
-                          const missingKey = getMissingKeyFromMessage(
-                            error.message,
-                          );
-                          const keywordLower = (
-                            error.keyword ?? ''
-                          ).toLowerCase();
-                          const shouldHighlightParent =
-                            (isEnum || isType || isPattern || isMinimum) &&
-                            lastPointerSegment != null &&
-                            parentContextData != null;
-                          const isRequiredErrorType =
-                            keywordLower === 'required' ||
-                            (missingKey != null && missingKey !== '');
-                          const shouldShowContext =
-                            shouldHighlightParent || isRequiredErrorType;
+      <Box sx={{ px: 3, pt: 1.5 }}>
+        <Typography
+          id={TITLE_ID}
+          component='h2'
+          sx={{ fontWeight: 700, fontSize: '1.125rem' }}
+        >
+          {title}
+        </Typography>
+        {recordInfo != null && recordInfo.pointer !== '' && (
+          <Typography variant='body2' color='text.secondary'>
+            {recordInfo.title}
+            {recordInfo.name != null ? ` · ${recordInfo.name}` : ''}
+          </Typography>
+        )}
+        {facts?.drift != null && (
+          <Box
+            role='status'
+            sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, mt: 1 }}
+          >
+            <Update sx={{ fontSize: 18, mt: '1px', color: 'warning.main' }} />
+            <Typography variant='body2' color='text.secondary'>
+              {facts.drift}
+            </Typography>
+          </Box>
+        )}
+      </Box>
 
-                          if (shouldShowContext) {
-                            if (isRequiredErrorType) {
-                              return (
-                                <Box
-                                  sx={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 0.75,
-                                  }}
-                                >
-                                  {missingKey != null && missingKey !== '' && (
-                                    <Box
-                                      ref={offendingRef}
-                                      sx={{
-                                        m: 0,
-                                        p: 1,
-                                        borderRadius: 1,
-                                        backgroundColor: 'rgba(244,67,54,0.08)',
-                                        borderLeft: `3px solid ${theme.vars.palette.error.main}`,
-                                        fontFamily: 'monospace',
-                                      }}
-                                    >
-                                      <Typography
-                                        component='span'
-                                        sx={{
-                                          fontFamily: 'inherit',
-                                          fontWeight: 700,
-                                          color: theme.vars.palette.error.main,
-                                        }}
-                                      >
-                                        &quot;{missingKey}&quot;:
-                                      </Typography>{' '}
-                                      <Typography
-                                        component='span'
-                                        sx={{
-                                          fontFamily: 'inherit',
-                                          fontStyle: 'italic',
-                                        }}
-                                      >
-                                        &lt;missing&gt;
-                                      </Typography>
-                                    </Box>
-                                  )}
-                                  {renderHighlightedObject(
-                                    parentContextData as JSONValue,
-                                    null,
-                                    null,
-                                  )}
-                                </Box>
-                              );
-                            }
-                            return renderHighlightedObject(
-                              parentContextData as JSONValue,
-                              lastPointerSegment ?? null,
-                              lastArrayIndex,
-                            );
-                          }
-
-                          return (
-                            <Box
-                              component='pre'
-                              ref={offendingRef}
-                              sx={outlinePreSx}
-                            >
-                              {formatJson(contextData, 2)}
-                            </Box>
-                          );
-                        })()}
-                      </Box>
-                    )
+      {/* Code, with what is expected written in under the line */}
+      <Box sx={{ px: 3, pt: 2 }}>
+        <CodeStatus view={view} />
+        {view.file.status === 'ready' && range != null && (
+          <CodeView
+            key={levelPointer}
+            lines={lines}
+            from={bounds.from}
+            to={bounds.to}
+            target={range}
+            lineNumbers={false}
+            scrollKey={`${errorKey}|${depth}`}
+            maxHeight={fullScreen ? '55vh' : 420}
+            header={
+              bounds.from > 0 ? (
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', pl: 2, fontFamily: MONO }}
+                >
+                  … {bounds.from} lines above
+                </Typography>
+              ) : undefined
+            }
+            footer={
+              bounds.to < lines.length - 1 ? (
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', pl: 2, fontFamily: MONO }}
+                >
+                  … {lines.length - 1 - bounds.to} lines below
+                </Typography>
+              ) : undefined
+            }
+            afterTarget={
+              hint != null && (
+                <Box
+                  key={errorKey}
+                  role='note'
+                  sx={{
+                    my: 0.75,
+                    ml: 'calc(3px + 12px)',
+                    mr: 2,
+                    px: 1.5,
+                    py: 1,
+                    borderRadius: '6px',
+                    backgroundColor: 'background.default',
+                    border: '1px solid',
+                    borderColor: tint(
+                      theme.vars.palette.error.mainChannel,
+                      0.4,
+                    ),
+                    fontFamily: theme.typography.fontFamily,
+                    whiteSpace: 'normal',
+                    transformOrigin: 'top left',
+                    animation:
+                      'gbfs-note-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both',
+                    '@keyframes gbfs-note-in': {
+                      from: {
+                        opacity: 0,
+                        transform: 'translateY(-4px) scale(0.98)',
+                      },
+                      to: { opacity: 1, transform: 'none' },
+                    },
+                    '@media (prefers-reduced-motion: reduce)': {
+                      animation: 'gbfs-note-fade 160ms ease-out both',
+                      '@keyframes gbfs-note-fade': {
+                        from: { opacity: 0 },
+                        to: { opacity: 1 },
+                      },
+                    },
+                  }}
+                >
+                  <Typography
+                    component='div'
+                    variant='body2'
+                    color='text.secondary'
+                  >
+                    {hint}
+                  </Typography>
+                  {docs != null && (
+                    <Link
+                      href={docs.url}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      variant='caption'
+                      underline='hover'
+                      data-testid='error-spec-link'
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        mt: 0.75,
+                        fontFamily: theme.typography.fontFamily,
+                      }}
+                    >
+                      {`${docs.version} reference: ${docs.file}`}
+                      <OpenInNew sx={{ fontSize: 13 }} />
+                    </Link>
                   )}
                 </Box>
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                  sx={{ mt: 1 }}
-                >
-                  Source:{' '}
+              )
+            }
+          />
+        )}
+      </Box>
+
+      {/* Technical details, open by default */}
+      <Box sx={{ px: 3, pt: 1.5 }}>
+        <Button
+          size='small'
+          color='inherit'
+          onClick={() => {
+            setDetailsOpen((o) => !o);
+          }}
+          endIcon={detailsOpen ? <ExpandLess /> : <ExpandMore />}
+          aria-expanded={detailsOpen}
+          sx={{ ml: -1, opacity: 0.8 }}
+        >
+          Technical details
+        </Button>
+        <Collapse in={detailsOpen} timeout={200}>
+          <Box
+            component='dl'
+            sx={{
+              m: 0,
+              mt: 1,
+              display: 'grid',
+              gridTemplateColumns: 'max-content minmax(0, 1fr) auto',
+              columnGap: 2,
+              rowGap: 0.5,
+              alignItems: 'center',
+              '& dt': { color: 'text.secondary', fontSize: 13 },
+              '& dd': {
+                m: 0,
+                fontFamily: MONO,
+                fontSize: 12,
+                overflowWrap: 'anywhere',
+              },
+            }}
+          >
+            {[
+              ['Rule', facts?.keyword ?? ''],
+              ['Data path', error?.instancePath ?? '#'],
+              ['Schema path', facts?.schemaPath ?? ''],
+            ]
+              .filter(([, value]) => value !== '')
+              .map(([label, value]) => (
+                <Box key={label} sx={{ display: 'contents' }}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                  <CopyButton
+                    value={value}
+                    label={`Copy ${label.toLowerCase()}`}
+                  />
+                </Box>
+              ))}
+            {/* Without a suggestion note, the spec link lives here. */}
+            {hint == null && docs != null && (
+              <Box sx={{ display: 'contents' }}>
+                <dt>Specification</dt>
+                <dd>
                   <Link
-                    href={fileUrl}
+                    href={docs.url}
                     target='_blank'
                     rel='noopener noreferrer'
+                    underline='hover'
+                    data-testid='error-spec-link'
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                    }}
                   >
-                    {fileUrl}
+                    {`${docs.version} reference: ${docs.file}`}
+                    <OpenInNew sx={{ fontSize: 13 }} />
                   </Link>
-                </Typography>
+                </dd>
+                <span />
               </Box>
             )}
           </Box>
-        )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} color='inherit'>
-          Close
-        </Button>
+        </Collapse>
+      </Box>
+
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 1,
+          px: 3,
+          py: 2,
+          mt: 1,
+          borderTop: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
         {fileUrl != null && fileUrl !== '' && (
           <Button
-            color='inherit'
+            variant='text'
             endIcon={<OpenInNew />}
-            component={Link}
             href={fileUrl}
             target='_blank'
             rel='noopener noreferrer'
           >
-            Open file
+            Open {fileName}.json
           </Button>
         )}
-      </DialogActions>
+        {onShare != null && (
+          <Button
+            variant='text'
+            startIcon={<Share />}
+            aria-haspopup='dialog'
+            onClick={onShare}
+            sx={{ mr: 'auto' }}
+          >
+            Share
+          </Button>
+        )}
+        {onSeeOnMap != null && (
+          <Button
+            variant='outlined'
+            startIcon={<MapIcon />}
+            onClick={onSeeOnMap}
+          >
+            See on map
+          </Button>
+        )}
+        <Button variant='contained' onClick={onClose}>
+          Done
+        </Button>
+      </Box>
     </Dialog>
   );
 }
