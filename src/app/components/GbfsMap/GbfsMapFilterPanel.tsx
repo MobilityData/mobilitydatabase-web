@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Box, IconButton, Tooltip } from '@mui/material';
-import { Close as CloseIcon } from '@mui/icons-material';
+import { KeyboardDoubleArrowLeft } from '@mui/icons-material';
 import { useTranslations } from 'next-intl';
 import NestedCheckboxList, {
   type CheckboxStructure,
@@ -146,7 +146,7 @@ export function GbfsMapFilterPanel({
   return (
     <Box
       sx={{
-        width: { xs: '100%', md: 280 },
+        width: '100%',
         height: '100%',
         boxSizing: 'border-box',
         overflowY: 'auto',
@@ -167,7 +167,7 @@ export function GbfsMapFilterPanel({
             onClick={onClose}
             aria-label={t('hideFilters')}
           >
-            <CloseIcon fontSize='small' />
+            <KeyboardDoubleArrowLeft fontSize='small' />
           </IconButton>
         </Tooltip>
       </Box>

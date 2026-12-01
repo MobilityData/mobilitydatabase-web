@@ -141,8 +141,6 @@ export function GbfsMapLegend({
         backgroundColor: 'background.default',
         color: 'text.primary',
         borderRadius: '6px',
-        border: '1px solid',
-        borderColor: 'divider',
         px: 1.5,
         py: 1,
         maxHeight: 'calc(100% - 16px)',
