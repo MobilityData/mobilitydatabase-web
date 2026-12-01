@@ -4,7 +4,7 @@ import {
   CheckCircle,
   ChevronLeft,
   Close,
-  Fullscreen,
+  OpenInFull,
   Map as MapIcon,
   OpenInNew,
   Refresh,
@@ -49,8 +49,10 @@ import { validateStart } from '../../store/gbfs-validator-reducer';
 import {
   selectGbfsValidationError,
   selectGbfsValidationLoading,
+  selectGbfsValidationParams,
   selectGbfsValidationResult,
 } from '../../store/gbfs-validator-selectors';
+import { markOpenedFromReport } from './expandedMapNav';
 import { ErrorDetailsDialog } from './components/ErrorDetailsDialog';
 import { ShareReportDialog } from './components/ShareReportDialog';
 import { GbfsValidateForm } from './GbfsValidateForm';
@@ -212,9 +214,21 @@ export default function ValidationState(): ReactElement {
     }
   };
 
+  // Validate on arrival, unless this feed (with these credentials) was just
+  // validated, e.g. coming back from the expanded map. Re-validate forces it.
+  const validationParams = useSelector(selectGbfsValidationParams);
   useEffect(() => {
-    triggerDataFetch();
+    const alreadyValidated =
+      validationParams?.feedUrl === feedUrl &&
+      validationParams?.auth === auth &&
+      (validationResult != null || loadingState);
+    if (!alreadyValidated) triggerDataFetch();
   }, [dispatch, feedUrl, auth]);
+
+  const expandMap = (): void => {
+    markOpenedFromReport();
+    router.push(`/gbfs-validator/map${window.location.search}`);
+  };
 
   useEffect(() => {
     if (!loadingState) {
@@ -490,20 +504,16 @@ export default function ValidationState(): ReactElement {
             </Typography>
             <Button
               variant='outlined'
-              startIcon={<Fullscreen />}
-              onClick={() => {
-                mapHandleRef.current?.toggleFullscreen();
-              }}
+              startIcon={<OpenInFull />}
+              onClick={expandMap}
             >
-              Full screen
+              Expand map
             </Button>
           </Box>
           <Box
             sx={{
               height: { xs: 420, md: 560 },
               mx: { xs: -2, sm: -3 },
-              borderTop: '1px solid',
-              borderColor: 'divider',
             }}
           >
             <GbfsVisualizationMap
@@ -516,7 +526,7 @@ export default function ValidationState(): ReactElement {
               onViewError={handleViewError}
               feedUrl={feedUrl}
               height='100%'
-              fullscreenControl={false}
+              onExpand={expandMap}
               square
             />
           </Box>

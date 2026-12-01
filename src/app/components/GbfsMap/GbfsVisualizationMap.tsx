@@ -28,6 +28,7 @@ import {
 import {
   Fullscreen,
   Close as CloseIcon,
+  OpenInFull,
   Refresh as RefreshIcon,
   FilterList,
 } from '@mui/icons-material';
@@ -121,6 +122,15 @@ export interface GbfsVisualizationMapProps {
   fullscreenControl?: boolean;
   /** Square corners, for a map that runs to the edges of its container. */
   square?: boolean;
+  /**
+   * Shows an expand button (top right) that opens the map in its own page.
+   * Takes the place of the browser full-screen button.
+   */
+  onExpand?: () => void;
+  /** Shows a close button (top right): the map is the expanded page. */
+  onCollapse?: () => void;
+  /** Open with the filters showing (on screens wide enough for both). */
+  defaultFiltersOpen?: boolean;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -141,6 +151,9 @@ const INTERACTIVE_LAYER_IDS = [
   'geofencing-fill',
   'virtual-station-areas-fill',
 ];
+
+// The drawer curve: fast start, long gentle settle.
+const EASE_DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 // Tooltips render inside the map, not in a portal on <body>: in full screen
 // only the map's own subtree is on screen.
@@ -178,6 +191,9 @@ export const GbfsVisualizationMap = forwardRef<
     height: heightProp = 400,
     fullscreenControl = true,
     square = false,
+    onExpand,
+    onCollapse,
+    defaultFiltersOpen = false,
   },
   ref,
 ) {
@@ -213,7 +229,12 @@ export const GbfsVisualizationMap = forwardRef<
 
   const [popupData, setPopupData] = useState<GbfsPopupData | null>(null);
   const [filters, setFilters] = useState<GbfsMapFilters>(defaultFilters);
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [showFilterPanel, setShowFilterPanel] = useState(
+    () =>
+      defaultFiltersOpen &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 900px)').matches,
+  );
 
   // Reset filters when the user switches to a different feed
   useEffect(() => {
@@ -730,46 +751,59 @@ export const GbfsVisualizationMap = forwardRef<
         backgroundColor: 'background.paper',
       }}
     >
-      {/* Filter Panel */}
-      {showFilterPanel && (
-        <Box
-          sx={{
-            position: { xs: 'absolute', md: 'relative' },
-            zIndex: 10,
-            top: 0,
-            left: 0,
-            height: '100%',
+      {/* Filter Panel: a drawer over the map's left edge. It slides over
+          the map rather than pushing it, so the map never resizes mid-way. */}
+      <Box
+        inert={!showFilterPanel}
+        aria-hidden={!showFilterPanel}
+        sx={{
+          position: 'absolute',
+          zIndex: 10,
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: { xs: '100%', md: 280 },
+          borderRight: '1px solid',
+          borderColor: 'divider',
+          transform: showFilterPanel ? 'translateX(0)' : 'translateX(-100%)',
+          visibility: showFilterPanel ? 'visible' : 'hidden',
+          // Open 280ms, close 200ms; visibility flips after the close.
+          transition: showFilterPanel
+            ? `transform 280ms ${EASE_DRAWER}, visibility 0s`
+            : `transform 200ms ${EASE_DRAWER}, visibility 0s linear 200ms`,
+          '@media (prefers-reduced-motion: reduce)': {
+            transform: 'none',
+            opacity: showFilterPanel ? 1 : 0,
+            transition: showFilterPanel
+              ? 'opacity 150ms ease-out, visibility 0s'
+              : 'opacity 150ms ease-out, visibility 0s linear 150ms',
+          },
+        }}
+      >
+        <GbfsMapFilterPanel
+          filters={filters}
+          onFiltersChange={setFilters}
+          availableFormFactors={availableFormFactors}
+          hasStations={feedData != null && feedData.stations.length > 0}
+          hasPhysicalStations={
+            feedData != null &&
+            feedData.stations.some((s) => !s.is_virtual_station)
+          }
+          hasVirtualStations={
+            feedData != null &&
+            feedData.stations.some((s) => s.is_virtual_station === true)
+          }
+          hasVehicles={feedData != null && feedData.vehicles.some(hasPosition)}
+          hasGeofencing={
+            feedData?.geofencingZones != null &&
+            feedData.geofencingZones.features.length > 0
+          }
+          hasErrors={errorsGeoJSON != null && errorsGeoJSON.features.length > 0}
+          onClose={() => {
+            setShowFilterPanel(false);
           }}
-        >
-          <GbfsMapFilterPanel
-            filters={filters}
-            onFiltersChange={setFilters}
-            availableFormFactors={availableFormFactors}
-            hasStations={feedData != null && feedData.stations.length > 0}
-            hasPhysicalStations={
-              feedData != null &&
-              feedData.stations.some((s) => !s.is_virtual_station)
-            }
-            hasVirtualStations={
-              feedData != null &&
-              feedData.stations.some((s) => s.is_virtual_station === true)
-            }
-            hasVehicles={
-              feedData != null && feedData.vehicles.some(hasPosition)
-            }
-            hasGeofencing={
-              feedData?.geofencingZones != null &&
-              feedData.geofencingZones.features.length > 0
-            }
-            hasErrors={
-              errorsGeoJSON != null && errorsGeoJSON.features.length > 0
-            }
-            onClose={() => {
-              setShowFilterPanel(false);
-            }}
-          />
-        </Box>
-      )}
+        />
+      </Box>
 
       {/* Map */}
       <Box sx={{ flex: 1, position: 'relative' }}>
@@ -979,22 +1013,57 @@ export const GbfsVisualizationMap = forwardRef<
               </span>
             </Tooltip>
           )}
-          {fullscreenControl && !isFullscreen && (
+          {onExpand != null && (
             <Tooltip
-              title={t('fullscreen')}
+              title={t('expandMap')}
               placement='bottom'
               slotProps={TOOLTIP_IN_MAP}
             >
               <IconButton
                 size='small'
-                onClick={toggleFullscreen}
-                aria-label={t('fullscreen')}
+                onClick={onExpand}
+                aria-label={t('expandMap')}
                 sx={MAP_BUTTON_SX}
               >
-                <Fullscreen fontSize='small' />
+                <OpenInFull fontSize='small' />
               </IconButton>
             </Tooltip>
           )}
+          {onCollapse != null && (
+            <Tooltip
+              title={t('closeExpandedMap')}
+              placement='bottom'
+              slotProps={TOOLTIP_IN_MAP}
+            >
+              <IconButton
+                size='small'
+                onClick={onCollapse}
+                aria-label={t('closeExpandedMap')}
+                sx={MAP_BUTTON_SX}
+              >
+                <CloseIcon fontSize='small' />
+              </IconButton>
+            </Tooltip>
+          )}
+          {onExpand == null &&
+            onCollapse == null &&
+            fullscreenControl &&
+            !isFullscreen && (
+              <Tooltip
+                title={t('fullscreen')}
+                placement='bottom'
+                slotProps={TOOLTIP_IN_MAP}
+              >
+                <IconButton
+                  size='small'
+                  onClick={toggleFullscreen}
+                  aria-label={t('fullscreen')}
+                  sx={MAP_BUTTON_SX}
+                >
+                  <Fullscreen fontSize='small' />
+                </IconButton>
+              </Tooltip>
+            )}
           {/* Always offered in full screen, whoever opened it. */}
           {isFullscreen && (
             <Button
@@ -1054,6 +1123,16 @@ export const GbfsVisualizationMap = forwardRef<
               alignItems: 'flex-end',
               pointerEvents: 'none',
               '& > *': { pointerEvents: 'auto' },
+              // Step aside with the filter drawer (wide screens; on phones
+              // the drawer covers the whole map anyway).
+              transform: {
+                xs: 'none',
+                md: showFilterPanel ? 'translateX(280px)' : 'none',
+              },
+              transition: `transform ${showFilterPanel ? 280 : 200}ms ${EASE_DRAWER}`,
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'none',
+              },
             }}
           >
             <GbfsMapLegend

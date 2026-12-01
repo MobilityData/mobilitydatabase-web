@@ -1382,6 +1382,8 @@
       "otherZones": "{count, plural, one {# other zone overlaps here} other {# other zones overlap here}}",
       "viewErrorOf": "View error: {field}",
       "close": "Close"
-    }
+    },
+    "expandMap": "Expand map",
+    "closeExpandedMap": "Close map"
   }
 }

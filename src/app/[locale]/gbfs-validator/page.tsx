@@ -2,7 +2,6 @@ import { type ReactElement } from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import { type Locale, routing } from '../../../i18n/routing';
 import GbfsValidator from '../../screens/GbfsValidator';
-import { GbfsAuthProvider } from '../../context/GbfsAuthProvider';
 import { type Metadata } from 'next';
 
 export const dynamic = 'force-static';
@@ -38,9 +37,6 @@ export default async function GbfsValidatorPage({
 
   setRequestLocale(locale);
 
-  return (
-    <GbfsAuthProvider>
-      <GbfsValidator />
-    </GbfsAuthProvider>
-  );
+  // GbfsAuthProvider comes from the layout, shared with the map page.
+  return <GbfsValidator />;
 }

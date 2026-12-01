@@ -427,7 +427,12 @@ async function svgToImageData(
 ): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
   return await new Promise((resolve, reject) => {
     const img = new Image(size, size);
-    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    // Draw the vector at the target size, not its 32px default then scaled.
+    const sized = svgStr.replace(
+      /width="32" height="32"/,
+      `width="${size}" height="${size}"`,
+    );
+    const blob = new Blob([sized], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     img.onload = () => {
       const canvas = document.createElement('canvas');
@@ -532,14 +537,19 @@ export function mapIconUrl(name: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Register all custom marker icons on the MapLibre map instance */
+/**
+ * Register all custom marker icons on the MapLibre map instance. They are
+ * drawn at the screen's pixel ratio (at least 2x) so they stay sharp on
+ * high-density screens and when a layer scales them down (vehicles: 0.7).
+ */
 export async function registerMapIcons(map: maplibregl.Map): Promise<void> {
   const size = 32;
+  const pixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
   const imagePromises = Object.entries(MAP_ICON_SVGS).map(
     async ([name, svg]) => {
-      const imgData = await svgToImageData(svg, size);
+      const imgData = await svgToImageData(svg, size * pixelRatio);
       if (!map.hasImage(name)) {
-        map.addImage(name, imgData, { sdf: false });
+        map.addImage(name, imgData, { pixelRatio, sdf: false });
       }
     },
   );

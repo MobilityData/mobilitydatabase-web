@@ -1382,6 +1382,8 @@
       "otherZones": "{count, plural, one {# autre zone se superpose ici} other {# autres zones se superposent ici}}",
       "viewErrorOf": "Voir l’erreur : {field}",
       "close": "Fermer"
-    }
+    },
+    "expandMap": "Agrandir la carte",
+    "closeExpandedMap": "Fermer la carte"
   }
 }
