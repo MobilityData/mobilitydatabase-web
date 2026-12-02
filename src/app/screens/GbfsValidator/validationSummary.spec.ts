@@ -1,11 +1,6 @@
 import type { GbfsFeedData } from '../../services/gbfs/gbfs-feed-types';
 import type { FileError, GbfsFile } from './errorGrouping';
-import {
-  countErrorLocations,
-  describeMapData,
-  feedDisplayName,
-  summarizeValidation,
-} from './validationSummary';
+import { feedDisplayName, summarizeValidation } from './validationSummary';
 
 const station = (
   id: string,
@@ -69,54 +64,6 @@ describe('validationSummary', () => {
       expect(summary.gbfsVersion).toBe('N/A');
       expect(summary.validatorVersion).toBe('N/A');
       expect(summary.isValidFeed).toBe(true);
-    });
-  });
-
-  describe('countErrorLocations', () => {
-    it('counts each coordinate once across language copies of a file', () => {
-      const files: GbfsFile[] = [
-        {
-          name: 'station_information',
-          language: 'en',
-          errors: [err('/data/stations/0/name'), err('/data/stations/1/name')],
-        },
-        {
-          name: 'station_information',
-          language: 'fr',
-          errors: [err('/data/stations/0/name')],
-        },
-        // Not locatable: the path does not point at a station or vehicle.
-        { name: 'system_information', errors: [err('/data/name')] },
-      ];
-
-      expect(countErrorLocations(files, feedData())).toBe(2);
-    });
-
-    it('returns 0 until feed data is loaded', () => {
-      expect(
-        countErrorLocations(
-          [
-            {
-              name: 'station_information',
-              errors: [err('/data/stations/0/name')],
-            },
-          ],
-          null,
-        ),
-      ).toBe(0);
-    });
-  });
-
-  describe('describeMapData', () => {
-    it('lists what the map will show', () => {
-      expect(describeMapData(feedData(), false)).toBe('2 stations');
-    });
-
-    it('says when there is nothing to map yet', () => {
-      expect(describeMapData(null, true)).toBe('Loading feed data…');
-      expect(describeMapData(feedData({ stations: [] }), false)).toBe(
-        'No mappable data',
-      );
     });
   });
 

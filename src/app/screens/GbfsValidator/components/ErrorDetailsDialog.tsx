@@ -557,5 +557,3 @@ export function ErrorDetailsDialog({
     </Dialog>
   );
 }
-
-export default ErrorDetailsDialog;
