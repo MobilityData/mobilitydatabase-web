@@ -1,5 +1,4 @@
 import { VEHICLE_FORM_FACTOR_COLORS } from './GbfsVisualizationMap.layers';
-import Supercluster from 'supercluster';
 import type {
   GbfsStationWithStatus,
   GbfsVehicle,
@@ -113,37 +112,6 @@ export function vehiclesToGeoJSON(
         };
       }),
   };
-}
-
-// ─── Supercluster Instances ──────────────────────────────────────────────────
-
-export function createStationCluster(): Supercluster {
-  return new Supercluster({
-    radius: 60,
-    maxZoom: 16,
-    map: (props) => ({
-      is_virtual: props.is_virtual,
-      bikes_total: props.bikes_available,
-      docks_total: props.docks_available,
-    }),
-    reduce: (accumulated, props) => {
-      accumulated.bikes_total += props.bikes_total;
-      accumulated.docks_total += props.docks_total;
-    },
-  });
-}
-
-export function createVehicleCluster(): Supercluster {
-  return new Supercluster({
-    radius: 60,
-    maxZoom: 16,
-    map: (props) => ({
-      form_factor: props.form_factor,
-    }),
-    reduce: () => {
-      // No aggregation needed for vehicles beyond count
-    },
-  });
 }
 
 // ─── Bounds Calculation ──────────────────────────────────────────────────────

@@ -21,9 +21,6 @@ export const VEHICLE_FORM_FACTOR_COLORS: Record<string, string> = {
   other: '#9e9e9e', // grey
 };
 
-/** Uniform color for all vehicle map icons (differentiated by shape only) */
-export const VEHICLE_MAP_COLOR = '#4caf50';
-
 export const GEOFENCE_RULE_COLORS: Record<string, string> = {
   ride_allowed: 'rgba(76, 175, 80, 0.25)', // green for fully allowed
   ride_restricted: 'rgba(255, 152, 0, 0.3)', // orange for partial restrictions
@@ -334,66 +331,6 @@ export function badgeTargetLayer(layerId: string): string {
   }
   return isCluster ? `${source}-cluster` : `${source}-unclustered`;
 }
-
-// ─── Error Overlay Layers ────────────────────────────────────────────────────
-
-export const errorsClusterLayer: LayerProps = {
-  id: 'errors-cluster',
-  type: 'circle',
-  source: 'errors',
-  filter: ['has', 'point_count'],
-  paint: {
-    'circle-color': ERROR_COLOR,
-    'circle-radius': ['step', ['get', 'point_count'], 14, 5, 20, 20, 26],
-    'circle-stroke-width': 2,
-    'circle-stroke-color': '#fff',
-    'circle-opacity': 0.8,
-  },
-};
-
-export const errorsClusterCountLayer: LayerProps = {
-  id: 'errors-cluster-count',
-  type: 'symbol',
-  source: 'errors',
-  filter: ['has', 'point_count'],
-  layout: {
-    'text-field': '{point_count_abbreviated}',
-    'text-size': 11,
-    'text-font': ['Open Sans Bold'],
-  },
-  paint: {
-    'text-color': '#ffffff',
-  },
-};
-
-export const errorsLayer: LayerProps = {
-  id: 'errors',
-  type: 'circle',
-  source: 'errors',
-  filter: ['!', ['has', 'point_count']],
-  paint: {
-    'circle-color': ERROR_COLOR,
-    'circle-radius': 10,
-    'circle-stroke-width': 2,
-    'circle-stroke-color': '#fff',
-    'circle-opacity': 0.7,
-  },
-};
-
-export const errorsCountLayer: LayerProps = {
-  id: 'errors-count',
-  type: 'symbol',
-  source: 'errors',
-  filter: ['!', ['has', 'point_count']],
-  layout: {
-    'text-field': '{errorCount}',
-    'text-size': 10,
-    'text-font': ['Open Sans Bold'],
-  },
-  paint: {
-    'text-color': '#ffffff',
-  },
-};
 
 // ─── Virtual Station Area Layers ─────────────────────────────────────────────
 
