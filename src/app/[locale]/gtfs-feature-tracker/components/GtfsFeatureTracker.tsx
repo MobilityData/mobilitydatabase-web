@@ -35,8 +35,8 @@ import MenuBookIcon from '@mui/icons-material/MenuBook';
 import DatasetIcon from '@mui/icons-material/Dataset';
 import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import AddIcon from '@mui/icons-material/Add';
-import Image from 'next/image';
-import type { Feature, GtfsFeatureTrackerProps } from './types';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import type { Feature, GtfsFeatureTrackerProps, GtfsFieldMeta } from './types';
 import {
   getStatusText,
   getStatusIcon,
@@ -44,41 +44,28 @@ import {
   formatDate,
   tokenizeDetail,
 } from './GtfsFeatureTracker.helpers';
+import ConsumerLogo from './ConsumerLogo';
+import {
+  collectConsumerTypes,
+  recentAdoptionKey,
+  RECENT_ADOPTION_WINDOW_MONTHS,
+} from '../lib/trackerSheet';
 import { toFeatureAnchor } from '../../../utils/featureAnchor';
 
 const CONTRIBUTE_URL = 'https://forms.gle/W3iJGgoaPDYLypZ38';
 
-const CONSUMER_TYPES = [
-  'Journey Planner',
-  'Open Source Journey Planner',
-  'Specialized Journey Planner',
-] as const;
-
-const CONSUMER_LOGOS: Record<string, string> = {
-  google: '/assets/tripPlannerLogos/gmaps.png',
-  transitapp: '/assets/tripPlannerLogos/transitapp.png',
-  motis: '/assets/tripPlannerLogos/motis.png',
-  opentripplanner: '/assets/tripPlannerLogos/opentripplanner.png',
-  aubin: '/assets/tripPlannerLogos/aubin-app.png',
-  transsee: '/assets/tripPlannerLogos/transsee.svg',
-  catenary: '/assets/tripPlannerLogos/catenary.svg',
-  rome2rio: '/assets/tripPlannerLogos/rome2rio.png',
-  axonvibe: '/assets/tripPlannerLogos/axonvibe.svg',
-  pantograph: '/assets/tripPlannerLogos/pantograph.jpeg',
-};
-
 // ── FeatureDetail ─────────────────────────────────────────────────────────────
 // Extracted as a memo component (rerender-memo) so each cell only re-renders
-// when its own text or the knownFields set changes
+// when its own text or the field metadata changes
 
 const FeatureDetail = memo(function FeatureDetail({
   text,
-  knownFieldsSet,
+  fieldMeta,
 }: {
   text: string;
-  knownFieldsSet: Set<string>;
+  fieldMeta: Map<string, GtfsFieldMeta>;
 }): ReactElement {
-  const segments = tokenizeDetail(text, knownFieldsSet);
+  const segments = tokenizeDetail(text, fieldMeta);
   return (
     <Typography
       variant='caption'
@@ -139,10 +126,10 @@ const FeatureDetail = memo(function FeatureDetail({
               {seg.value}
             </Box>
           );
-        if (seg.type === 'field')
-          return (
+        if (seg.type === 'field') {
+          const meta = fieldMeta.get(seg.value);
+          const chip = (
             <Box
-              key={i}
               component='code'
               sx={{
                 fontFamily: 'monospace',
@@ -155,11 +142,45 @@ const FeatureDetail = memo(function FeatureDetail({
                 borderRadius: '3px',
                 px: '2px',
                 verticalAlign: 'middle',
+                ...(meta?.description !== undefined && meta.description !== ''
+                  ? { cursor: 'help', textDecoration: 'underline dotted' }
+                  : null),
               }}
             >
               {seg.value}
             </Box>
           );
+
+          if (meta === undefined || meta.description === '') {
+            return <Fragment key={i}>{chip}</Fragment>;
+          }
+
+          return (
+            <Tooltip
+              key={i}
+              arrow
+              placement='top'
+              title={
+                <Box>
+                  <Typography variant='caption' fontWeight={700} component='p'>
+                    {meta.name}
+                    {meta.fileName !== '' ? ` \u00b7 ${meta.fileName}` : ''}
+                  </Typography>
+                  {meta.presence !== '' ? (
+                    <Typography variant='caption' component='p'>
+                      {meta.presence}
+                    </Typography>
+                  ) : null}
+                  <Typography variant='caption' component='p'>
+                    {meta.description}
+                  </Typography>
+                </Box>
+              }
+            >
+              {chip}
+            </Tooltip>
+          );
+        }
         return <Fragment key={i}>{seg.value}</Fragment>;
       })}
     </Typography>
@@ -171,7 +192,8 @@ const FeatureDetail = memo(function FeatureDetail({
 export default function GtfsFeatureTracker({
   features,
   consumers,
-  knownFields,
+  fields,
+  recentAdoptions,
 }: GtfsFeatureTrackerProps): ReactElement {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [highlightedFeatureAnchor, setHighlightedFeatureAnchor] = useState<
@@ -184,11 +206,34 @@ export default function GtfsFeatureTracker({
     null,
   );
 
-  const knownFieldsSet = useMemo(() => new Set(knownFields), [knownFields]);
+  const fieldMeta = useMemo(
+    () => new Map(fields.map((field) => [field.name, field])),
+    [fields],
+  );
+
+  // Consumer categories are whatever the sheet declares, so a new category
+  // ("Arrival prediction app", "GIS & Professional Tool", ...) shows up as a
+  // filter chip on its own.
+  const consumerTypes = useMemo(
+    () => collectConsumerTypes(consumers),
+    [consumers],
+  );
+
+  const recentAdoptionDates = useMemo(
+    () =>
+      new Map(
+        recentAdoptions.map((adoption) => [
+          recentAdoptionKey(adoption.consumerId, adoption.featureName),
+          adoption.date,
+        ]),
+      ),
+    [recentAdoptions],
+  );
 
   const filteredConsumers = useMemo(() => {
     if (selectedType === null) return consumers;
-    return consumers.filter((c) => c.type === selectedType);
+    const matching = consumers.filter((c) => c.type === selectedType);
+    return matching.length > 0 ? matching : consumers;
   }, [consumers, selectedType]);
 
   // Combined into one loop (js-combine-iterations): avoids iterating `features` twice
@@ -291,34 +336,16 @@ export default function GtfsFeatureTracker({
           }}
         >
           {filteredConsumers.map((consumer) => {
-            const consumerLogoSrc = CONSUMER_LOGOS[consumer.id.toLowerCase()];
-
             return (
               <Box
                 key={consumer.id}
                 sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
               >
-                {consumerLogoSrc != null && consumerLogoSrc !== '' ? (
-                  <Image
-                    src={consumerLogoSrc}
-                    alt={consumer.name}
-                    width={28}
-                    height={28}
-                    style={{ objectFit: 'contain', borderRadius: 8 }}
-                  />
-                ) : (
-                  <Box
-                    aria-hidden='true'
-                    sx={(theme) => ({
-                      width: 28,
-                      height: 28,
-                      borderRadius: 2,
-                      bgcolor: theme.palette.grey[200],
-                      border: `1px solid ${theme.palette.divider}`,
-                      flexShrink: 0,
-                    })}
-                  />
-                )}
+                <ConsumerLogo
+                  name={consumer.name}
+                  src={consumer.logoUrl}
+                  size={28}
+                />
                 <Typography
                   variant='body1'
                   fontWeight={700}
@@ -339,7 +366,7 @@ export default function GtfsFeatureTracker({
           }}
         >
           <FilterAltIcon sx={{ verticalAlign: 'middle' }} />
-          {CONSUMER_TYPES.map((type) => (
+          {consumerTypes.map((type) => (
             <Chip
               key={type}
               size='small'
@@ -352,6 +379,22 @@ export default function GtfsFeatureTracker({
             />
           ))}
         </Box>
+        {recentAdoptions.length > 0 ? (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.5,
+              mt: 1.5,
+              color: 'text.secondary',
+            }}
+          >
+            <AutoAwesomeIcon sx={{ fontSize: 13, color: 'success.main' }} />
+            <Typography variant='caption'>
+              {`"Recently adopted" marks support added in the last ${RECENT_ADOPTION_WINDOW_MONTHS} months.`}
+            </Typography>
+          </Box>
+        ) : null}
         <Divider sx={{ my: 3 }} />
         <Box
           sx={{ display: 'flex', gap: 2, mb: 3, alignItems: 'center', mt: 3 }}
@@ -483,9 +526,6 @@ export default function GtfsFeatureTracker({
                           Feature
                         </TableCell>
                         {filteredConsumers.map((consumer) => {
-                          const consumerLogo =
-                            CONSUMER_LOGOS[consumer.id.toLowerCase()];
-
                           return (
                             <TableCell
                               key={consumer.id}
@@ -511,39 +551,11 @@ export default function GtfsFeatureTracker({
                                     gap: 1,
                                   }}
                                 >
-                                  {consumerLogo != null &&
-                                  consumerLogo !== '' ? (
-                                    <Image
-                                      src={consumerLogo}
-                                      alt={consumer.name}
-                                      width={32}
-                                      height={32}
-                                      style={{
-                                        objectFit: 'contain',
-                                        borderRadius: '4px',
-                                      }}
-                                    />
-                                  ) : (
-                                    <Box
-                                      sx={{
-                                        width: 32,
-                                        height: 32,
-                                        borderRadius: '4px',
-                                        bgcolor: 'grey.200',
-                                        color: 'text.secondary',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontSize: '0.75rem',
-                                        fontWeight: 600,
-                                        flexShrink: 0,
-                                      }}
-                                      aria-label={`${consumer.name} logo unavailable`}
-                                    >
-                                      {consumer.name?.charAt(0).toUpperCase() ??
-                                        '?'}
-                                    </Box>
-                                  )}
+                                  <ConsumerLogo
+                                    name={consumer.name}
+                                    src={consumer.logoUrl}
+                                    size={32}
+                                  />
                                   <Typography variant='body2' fontWeight={600}>
                                     {consumer.name}
                                   </Typography>
@@ -686,6 +698,9 @@ export default function GtfsFeatureTracker({
                               const statusText = getStatusText(
                                 support.rawStatus,
                               );
+                              const adoptedOn = recentAdoptionDates.get(
+                                recentAdoptionKey(consumer.id, feature.name),
+                              );
                               return (
                                 <TableCell
                                   key={consumer.id}
@@ -718,11 +733,43 @@ export default function GtfsFeatureTracker({
                                         {statusText}
                                       </Typography>
                                     </Box>
+                                    {adoptedOn !== undefined ? (
+                                      <Tooltip
+                                        arrow
+                                        placement='top'
+                                        title={`${consumer.name} started supporting this feature on ${formatDate(adoptedOn)}`}
+                                      >
+                                        <Box
+                                          sx={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            alignSelf: 'flex-start',
+                                            gap: 0.4,
+                                            color: 'success.main',
+                                            cursor: 'help',
+                                          }}
+                                        >
+                                          <AutoAwesomeIcon
+                                            sx={{ fontSize: 12 }}
+                                          />
+                                          <Typography
+                                            variant='caption'
+                                            sx={{
+                                              fontSize: '0.68rem',
+                                              fontWeight: 600,
+                                              letterSpacing: 0.2,
+                                            }}
+                                          >
+                                            Recently adopted
+                                          </Typography>
+                                        </Box>
+                                      </Tooltip>
+                                    ) : null}
                                     {support.details != null &&
                                     support.details !== '' ? (
                                       <FeatureDetail
                                         text={support.details}
-                                        knownFieldsSet={knownFieldsSet}
+                                        fieldMeta={fieldMeta}
                                       />
                                     ) : null}
                                   </Box>

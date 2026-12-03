@@ -1,23 +1,56 @@
-/* eslint-disable */
-// This file currently retrieves all data to display gtfs feature tracking information
-// In the future when this data will come from the database, this file can be removed and the data fetching logic can be moved to the page.tsx file
+import type { TrackerData } from '../components/types';
+import { parseCSVText } from './csv';
+import {
+  buildConsumers,
+  buildFeatures,
+  buildFields,
+  buildRecentAdoptions,
+  orderConsumersByFeatureColumns,
+} from './trackerSheet';
 
-import type {
-  Consumer,
-  Feature,
-  FeatureSupport,
-  TrackerData,
-} from '../components/types';
+/**
+ * Every tab of the GTFS feature tracker spreadsheet, published to CSV.
+ * The spreadsheet is the single source of truth for the tracker: consumers,
+ * their logos, categories and labels, the feature matrix, the GTFS field
+ * glossary and the adoption history all come from here, so adding or editing
+ * a consumer never requires a code change or a deploy.
+ *
+ * Sheet: GTFS Feature Tracker (MobilityData), published via
+ * File > Share > Publish to the web.
+ *
+ * The column contract for every tab is documented in
+ * docs/gtfs-feature-tracker.md.
+ */
+const SHEET_BASE_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSu9_3lyF9caXrDdlGCtO1Bg17Uhkh_L9l-REYkYVUINvrEEaVwrx1mSZ--_iKAGcJ2x8bFBzYHVU74/pub';
 
-const CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSu9_3lyF9caXrDdlGCtO1Bg17Uhkh_L9l-REYkYVUINvrEEaVwrx1mSZ--_iKAGcJ2x8bFBzYHVU74/pub?output=csv';
-const CATEGORIES_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSu9_3lyF9caXrDdlGCtO1Bg17Uhkh_L9l-REYkYVUINvrEEaVwrx1mSZ--_iKAGcJ2x8bFBzYHVU74/pub?gid=1998786437&single=true&output=csv';
-const FIELDS_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSu9_3lyF9caXrDdlGCtO1Bg17Uhkh_L9l-REYkYVUINvrEEaVwrx1mSZ--_iKAGcJ2x8bFBzYHVU74/pub?gid=1909638109&single=true&output=csv';
+const TAB_GIDS = {
+  /** Feature matrix: one row per GTFS feature, one column pair per consumer. */
+  features: null,
+  /** Consumers: id, category, last update, logo URL and public label. */
+  consumers: '1998786437',
+  /** GTFS field glossary, used to format field names inside detail text. */
+  fields: '1909638109',
+  /** Dated snapshots of the matrix, used to detect recent adoptions. */
+  history: '1659005551',
+} as const;
+
+/** Matches the page-level `revalidate`, so one ISR pass refetches every tab. */
+const SHEET_REVALIDATE_SECONDS = 3600;
+
+function tabCsvUrl(gid: string | null): string {
+  return gid === null
+    ? `${SHEET_BASE_URL}?output=csv`
+    : `${SHEET_BASE_URL}?gid=${gid}&single=true&output=csv`;
+}
 
 const GTFS_DOCS_BASE = 'https://gtfs.org/documentation/schedule/reference/';
 
+/**
+ * Fallback documentation anchors, used only when the features tab has no
+ * `documentation_url` column for a feature. Adding that column to the sheet
+ * takes precedence and removes the need to touch this map.
+ */
 export const DOCS_URL_MAP: Record<string, string> = {
   Agency: `${GTFS_DOCS_BASE}#agencytxt`,
   Stops: `${GTFS_DOCS_BASE}#stopstxt`,
@@ -58,79 +91,13 @@ export const DOCS_URL_MAP: Record<string, string> = {
   'Fixed-Stops Demand Responsive Services': `${GTFS_DOCS_BASE}#stop_timestxt`,
 };
 
-// RFC-4180 compliant CSV parser handling quoted fields with embedded commas/newlines
-function parseCSVText(text: string): Array<Record<string, string>> {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQ = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    const n = text[i + 1];
-    if (inQ) {
-      if (c === '"' && n === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') {
-        inQ = false;
-      } else {
-        field += c;
-      }
-    } else {
-      if (c === '"') {
-        inQ = true;
-      } else if (c === ',') {
-        row.push(field.trim());
-        field = '';
-      } else if (c === '\r' && n === '\n') {
-        row.push(field.trim());
-        if (row.some((v) => v)) rows.push(row);
-        row = [];
-        field = '';
-        i++;
-      } else if (c === '\n' || c === '\r') {
-        row.push(field.trim());
-        if (row.some((v) => v)) rows.push(row);
-        row = [];
-        field = '';
-      } else {
-        field += c;
-      }
-    }
-  }
-  row.push(field.trim());
-  if (row.some((v) => v)) rows.push(row);
-
-  if (rows.length === 0) return [];
-  const headers = rows[0];
-  return rows.slice(1).map((r) => {
-    const obj: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      obj[h] = r[idx] ?? '';
-    });
-    return obj;
+async function fetchCsvRows(
+  gid: string | null,
+): Promise<Array<Record<string, string>>> {
+  const url = tabCsvUrl(gid);
+  const response = await fetch(url, {
+    next: { revalidate: SHEET_REVALIDATE_SECONDS },
   });
-}
-
-function formatConsumerName(id: string): string {
-  const names: Record<string, string> = {
-    google: 'Google',
-    transitapp: 'Transit',
-    motis: 'Motis',
-    opentripplanner: 'OpenTripPlanner',
-    aubin: 'Aubin',
-    transee: 'TransSee',
-    catenary: 'Catenary',
-    rome2rio: 'Rome2Rio',
-    axonvibe: 'AxonVibe',
-    pantograph: 'Pantograph',
-  };
-  return names[id.toLowerCase()] ?? id;
-}
-
-async function fetchCsvText(url: string): Promise<string> {
-  const response = await fetch(url, { next: { revalidate: 3600 } });
 
   if (!response.ok) {
     throw new Error(
@@ -138,79 +105,41 @@ async function fetchCsvText(url: string): Promise<string> {
     );
   }
 
-  return response.text();
+  return parseCSVText(await response.text());
 }
+
+const EMPTY_TRACKER_DATA: TrackerData = {
+  features: [],
+  consumers: [],
+  fields: [],
+  recentAdoptions: [],
+};
 
 export async function fetchTrackerData(): Promise<TrackerData> {
   try {
-    const [featuresText, categoriesText, fieldsText] = await Promise.all([
-      fetchCsvText(CSV_URL),
-      fetchCsvText(CATEGORIES_CSV_URL),
-      fetchCsvText(FIELDS_CSV_URL),
-    ]);
+    const [featureRows, consumerRows, fieldRows, historyRows] =
+      await Promise.all([
+        fetchCsvRows(TAB_GIDS.features),
+        fetchCsvRows(TAB_GIDS.consumers),
+        fetchCsvRows(TAB_GIDS.fields),
+        fetchCsvRows(TAB_GIDS.history),
+      ]);
 
-    // Parse known GTFS field names
-    const fieldsRows = parseCSVText(fieldsText);
-    const knownFields = Array.from(
-      new Set(fieldsRows.map((r) => r.field_name?.trim()).filter(Boolean)),
+    const featureHeaders =
+      featureRows.length > 0 ? Object.keys(featureRows[0]) : [];
+    const consumers = orderConsumersByFeatureColumns(
+      buildConsumers(consumerRows),
+      featureHeaders,
     );
 
-    // Parse categories → consumers with types and dates
-    const categoriesRows = parseCSVText(categoriesText);
-    const consumerDates: Record<string, string> = {};
-    const consumerTypes: Record<string, string> = {};
-    for (const row of categoriesRows) {
-      const c = (row.consumer ?? '').trim();
-      if (!c) continue;
-      const key = c.toLowerCase().replace(/\s+/g, '');
-      consumerTypes[key] = (row.type ?? '').trim();
-      consumerDates[key] = (row.last_update ?? '').trim();
-    }
-
-    // Parse features CSV — header driven
-    const featureRows = parseCSVText(featuresText);
-    if (featureRows.length === 0) {
-      return { features: [], consumers: [], knownFields };
-    }
-
-    // Extract consumer IDs from header columns (pattern: {id}_use)
-    const headers = Object.keys(featureRows[0]);
-    const consumerIds = headers
-      .filter((h) => h.endsWith('_use'))
-      .map((h) => h.replace('_use', ''));
-
-    // Build consumer list preserving CSV column order
-    const consumers: Consumer[] = consumerIds.map((id) => {
-      const key = id.toLowerCase().replace(/\s+/g, '');
-      return {
-        id,
-        name: formatConsumerName(id),
-        type: consumerTypes[key] ?? '',
-        lastUpdate: consumerDates[key] ?? '',
-      };
-    });
-
-    const features: Feature[] = featureRows.map((row) => {
-      const support: Record<string, FeatureSupport> = {};
-      for (const cId of consumerIds) {
-        const cLow = cId.toLowerCase();
-        support[cId] = {
-          rawStatus: (row[`${cId}_use`] ?? row[`${cLow}_use`] ?? '').trim(),
-          details: (row[`${cId}_details`] ?? row[`${cLow}_details`] ?? '').trim(),
-        };
-      }
-      return {
-        name: row.Feature ?? '',
-        category: row.Type ?? 'Other',
-        description: row.Description ?? '',
-        documentationUrl: DOCS_URL_MAP[row.Feature ?? ''] ?? null,
-        support,
-      };
-    });
-
-    return { features, consumers, knownFields };
+    return {
+      consumers,
+      features: buildFeatures(featureRows, consumers, DOCS_URL_MAP),
+      fields: buildFields(fieldRows),
+      recentAdoptions: buildRecentAdoptions(historyRows, new Date()),
+    };
   } catch (error) {
     console.error('Failed to fetch GTFS feature tracker data', error);
-    return { features: [], consumers: [], knownFields: [] };
+    return EMPTY_TRACKER_DATA;
   }
 }

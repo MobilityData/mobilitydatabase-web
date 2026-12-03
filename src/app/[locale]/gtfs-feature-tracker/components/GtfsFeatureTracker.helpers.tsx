@@ -7,6 +7,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import type {
   Feature,
   Consumer,
+  GtfsFieldMeta,
   MdLinkToken,
   UrlToken,
   FileToken,
@@ -82,7 +83,7 @@ export function formatDate(dateStr: string): string {
 
 export function tokenizeDetail(
   text: string,
-  knownFieldsSet: Set<string>,
+  knownFields: ReadonlyMap<string, GtfsFieldMeta>,
 ): Token[] {
   if (!text) return [];
   const tokens: Array<MdLinkToken | UrlToken | FileToken | FieldToken> = [];
@@ -133,7 +134,7 @@ export function tokenizeDetail(
   // 4. Known GTFS field names
   const fieldRe = /\b[a-z][a-z0-9_]*[a-z0-9]\b|\b[a-z]{2,}\b/g;
   while ((m = fieldRe.exec(text)) !== null) {
-    if (!knownFieldsSet.has(m[0])) continue;
+    if (!knownFields.has(m[0])) continue;
     const overlaps = tokens.some(
       (t) => m!.index >= t.start && m!.index < t.end,
     );
