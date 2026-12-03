@@ -1,4 +1,4 @@
-import { buildGbfsFeedData } from './gbfs-feed-parser';
+import { autoDiscoveryLanguage, buildGbfsFeedData } from './gbfs-feed-parser';
 
 const systemInfo = (
   version: string,
@@ -79,6 +79,57 @@ describe('buildGbfsFeedData station status', () => {
   });
 });
 
+const ZONE = {
+  type: 'MultiPolygon',
+  coordinates: [
+    [
+      [
+        [-73.6, 45.5],
+        [-73.5, 45.5],
+        [-73.5, 45.6],
+        [-73.6, 45.5],
+      ],
+    ],
+  ],
+};
+
+describe('buildGbfsFeedData geofencing zones', () => {
+  it('drops zones without a polygon geometry', () => {
+    const zones = buildGbfsFeedData({
+      autoDiscovery: { version: '2.2', data: {} },
+      geofencingZones: {
+        data: {
+          geofencing_zones: {
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', geometry: null, properties: { name: 'a' } },
+              { type: 'Feature', properties: { name: 'b' } },
+              { type: 'Feature', geometry: ZONE, properties: { name: 'c' } },
+            ],
+          },
+        },
+      },
+    }).geofencingZones?.features;
+    expect(zones?.map((z) => z.properties.name)).toEqual(['c']);
+  });
+});
+
+describe('autoDiscoveryLanguage', () => {
+  const v2 = { data: { fr: { feeds: [] }, en: { feeds: [] } } };
+
+  it('picks the asked language, else the first', () => {
+    expect(autoDiscoveryLanguage(v2, 'en')).toBe('en');
+    expect(autoDiscoveryLanguage(v2, 'de')).toBe('fr');
+    expect(autoDiscoveryLanguage(v2)).toBe('fr');
+  });
+
+  it('is undefined for v3 feeds', () => {
+    expect(
+      autoDiscoveryLanguage({ version: '3.0', data: { feeds: [] } }, 'en'),
+    ).toBeUndefined();
+  });
+});
+
 describe('buildGbfsFeedData geofencing rules', () => {
   const rules = (
     rule: Record<string, unknown>,
@@ -89,7 +140,13 @@ describe('buildGbfsFeedData geofencing rules', () => {
         data: {
           geofencing_zones: {
             type: 'FeatureCollection',
-            features: [{ type: 'Feature', properties: { rules: [rule] } }],
+            features: [
+              {
+                type: 'Feature',
+                geometry: ZONE,
+                properties: { rules: [rule] },
+              },
+            ],
           },
         },
       },

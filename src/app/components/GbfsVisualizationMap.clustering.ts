@@ -15,7 +15,10 @@ import { recordKey } from '../screens/GbfsValidator/mapErrorOverlay';
  * "other", so vehicles of a new or misspelled form factor still show.
  */
 export function knownFormFactor(formFactor: string): string {
-  return formFactor in VEHICLE_FORM_FACTOR_COLORS ? formFactor : 'other';
+  // Own keys only: `in` would accept "constructor" or "__proto__".
+  return Object.hasOwn(VEHICLE_FORM_FACTOR_COLORS, formFactor)
+    ? formFactor
+    : 'other';
 }
 
 export function stationsToGeoJSON(

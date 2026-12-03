@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGbfsCacheScope, useGbfsFetchJson } from './useGbfsFetchJson';
 import {
+  autoDiscoveryLanguage,
   parseAutoDiscovery,
   buildGbfsFeedData,
   type ParsedFeedResponses,
@@ -26,11 +27,16 @@ interface UseGbfsFeedDataResult {
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const feedCache = new Map<string, { data: GbfsFeedData; at: number }>();
 
-const cacheKey = (url: string, scope: string): string => `${scope}|${url}`;
+const cacheKey = (url: string, scope: string, language: string): string =>
+  `${scope}|${language}|${url}`;
 
-function cachedFeed(url: string | null, scope: string): GbfsFeedData | null {
+function cachedFeed(
+  url: string | null,
+  scope: string,
+  language: string,
+): GbfsFeedData | null {
   if (url == null) return null;
-  const key = cacheKey(url, scope);
+  const key = cacheKey(url, scope, language);
   const hit = feedCache.get(key);
   if (hit == null) return null;
   if (Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
@@ -41,14 +47,16 @@ function cachedFeed(url: string | null, scope: string): GbfsFeedData | null {
 /**
  * Fetches and parses GBFS feed data from an auto-discovery URL.
  * Files load through useGbfsFetchJson (direct, or the proxy for CORS-blocked
- * or authenticated feeds).
+ * or authenticated feeds). `language` picks which copy of per-language files
+ * (GBFS v1.x–2.x) to load; the feed's first language otherwise.
  */
 export function useGbfsFeedData(
   autoDiscoveryUrl: string | null,
+  language = '',
 ): UseGbfsFeedDataResult {
   const scope = useGbfsCacheScope();
   const [feedData, setFeedData] = useState<GbfsFeedData | null>(() =>
-    cachedFeed(autoDiscoveryUrl, scope),
+    cachedFeed(autoDiscoveryUrl, scope, language),
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +71,9 @@ export function useGbfsFeedData(
       abortRef.current = null;
 
       if (autoDiscoveryUrl == null || autoDiscoveryUrl.trim() === '') return;
-      const cached = force ? null : cachedFeed(autoDiscoveryUrl, scope);
+      const cached = force
+        ? null
+        : cachedFeed(autoDiscoveryUrl, scope, language);
       if (cached != null) {
         setFeedData(cached);
         setError(null);
@@ -89,7 +99,11 @@ export function useGbfsFeedData(
         );
 
         // 2. Parse feed URLs
-        const feedUrls: GbfsFeedUrls = parseAutoDiscovery(autoDiscovery);
+        const preferred = language === '' ? undefined : language;
+        const feedUrls: GbfsFeedUrls = parseAutoDiscovery(
+          autoDiscovery,
+          preferred,
+        );
 
         // 3. Fetch all available feeds in parallel
         const feedPromises: Record<
@@ -126,6 +140,7 @@ export function useGbfsFeedData(
 
         const responses: ParsedFeedResponses = {
           autoDiscovery,
+          language: autoDiscoveryLanguage(autoDiscovery, preferred),
         };
         for (let i = 0; i < keys.length; i++) {
           (responses as unknown as Record<string, unknown>)[keys[i]] =
@@ -134,10 +149,16 @@ export function useGbfsFeedData(
 
         // 4. Build unified data
         const data = buildGbfsFeedData(responses);
-        feedCache.set(cacheKey(autoDiscoveryUrl, scope), {
-          data,
-          at: Date.now(),
-        });
+        const entry = { data, at: Date.now() };
+        feedCache.set(cacheKey(autoDiscoveryUrl, scope, language), entry);
+        // Also under the language it turned out to be, so asking for it by
+        // name (once the report has picked it) does not load it again.
+        if (data.language != null && data.language !== language) {
+          feedCache.set(
+            cacheKey(autoDiscoveryUrl, scope, data.language),
+            entry,
+          );
+        }
         setFeedData(data);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -152,7 +173,7 @@ export function useGbfsFeedData(
         }
       }
     },
-    [autoDiscoveryUrl, fetchJson, scope],
+    [autoDiscoveryUrl, fetchJson, scope, language],
   );
 
   useEffect(() => {
