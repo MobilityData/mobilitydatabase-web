@@ -1,5 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import type { Response } from 'undici';
 import type { GbfsProxyRequest } from '../../services/gbfs/gbfs-feed-types';
+import {
+  assertPublicHttpUrl,
+  blockedUrlCause,
+  BlockedUrlError,
+  publicFetch,
+  readJsonWithLimit,
+  ResponseTooLargeError,
+} from '../../../lib/outbound-url-guard';
+
+// Generous: the largest real feeds (a big city's vehicle_status) are tens of
+// MB. Beyond this, a response is refused rather than held in memory.
+const MAX_FEED_BYTES = 50 * 1024 * 1024;
+const MAX_TOKEN_BYTES = 1024 * 1024;
 
 /**
  * GBFS Proxy API Route
@@ -23,29 +37,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Security: validate URL
-  let parsedUrl: URL;
+  // SSRF prevention: HTTP(S) only and no private IP literals here; every
+  // hostname (redirects included) is checked as publicFetch resolves it.
   try {
-    parsedUrl = new URL(url);
-  } catch {
-    return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
-  }
-
-  // Block non-HTTP(S) protocols
-  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-    return NextResponse.json(
-      { error: 'Only HTTP(S) URLs are allowed' },
-      { status: 400 },
-    );
-  }
-
-  // SSRF prevention: block private/loopback IPs
-  const hostname = parsedUrl.hostname;
-  if (isPrivateHostname(hostname)) {
-    return NextResponse.json(
-      { error: 'URLs targeting private/internal networks are not allowed' },
-      { status: 403 },
-    );
+    assertPublicHttpUrl(url);
+  } catch (err) {
+    return blockedResponse(err);
   }
 
   // Build auth headers
@@ -65,15 +62,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   // Fetch the GBFS feed
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'MobilityDatabase-GBFSVisualizer/1.0',
-        ...authHeaders,
-      },
-      signal: AbortSignal.timeout(15000),
-    });
+    const response = await fetchFollowingSafely(
+      url,
+      authHeaders,
+      AbortSignal.timeout(15000),
+    );
 
     if (!response.ok) {
       return NextResponse.json(
@@ -84,9 +77,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const data = await response.json();
+    const data = await readJsonWithLimit(response, MAX_FEED_BYTES);
     return NextResponse.json(data);
   } catch (err) {
+    const blocked = blockedUrlCause(err);
+    if (blocked != null) return blockedResponse(blocked);
+    if (err instanceof ResponseTooLargeError) {
+      return NextResponse.json({ error: err.message }, { status: 413 });
+    }
     const message =
       err instanceof Error ? err.message : 'Failed to fetch GBFS feed';
     return NextResponse.json({ error: message }, { status: 502 });
@@ -121,20 +119,15 @@ async function buildProxyAuthHeaders(
       }
 
       // Validate token URL too
-      let tokenParsedUrl: URL;
       try {
-        tokenParsedUrl = new URL(auth.tokenUrl);
-      } catch {
-        throw new Error('Invalid OAuth token URL');
-      }
-      if (!['http:', 'https:'].includes(tokenParsedUrl.protocol)) {
-        throw new Error('OAuth token URL must use HTTP(S)');
-      }
-      if (isPrivateHostname(tokenParsedUrl.hostname)) {
-        throw new Error('OAuth token URL cannot target private networks');
+        assertPublicHttpUrl(auth.tokenUrl);
+      } catch (err) {
+        throw new Error(
+          `OAuth token URL rejected: ${err instanceof Error ? err.message : 'invalid'}`,
+        );
       }
 
-      const tokenResp = await fetch(auth.tokenUrl, {
+      const tokenResp = await publicFetch(auth.tokenUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -143,16 +136,27 @@ async function buildProxyAuthHeaders(
           ).toString('base64')}`,
         },
         body: 'grant_type=client_credentials',
+        // A redirect could point at an internal address; token endpoints
+        // have no reason to redirect, so refuse rather than re-validate.
+        redirect: 'error',
         signal: AbortSignal.timeout(10000),
+      }).catch((err: unknown) => {
+        const blocked = blockedUrlCause(err);
+        throw new Error(
+          blocked != null
+            ? `OAuth token URL rejected: ${blocked.message}`
+            : 'OAuth token request failed',
+        );
       });
 
       if (!tokenResp.ok) {
         throw new Error(`OAuth token request failed: ${tokenResp.status}`);
       }
 
-      const tokenData = (await tokenResp.json()) as {
-        access_token?: string;
-      };
+      const tokenData = (await readJsonWithLimit(
+        tokenResp,
+        MAX_TOKEN_BYTES,
+      )) as { access_token?: string };
       if (tokenData.access_token == null) {
         throw new Error('OAuth token response missing access_token');
       }
@@ -166,39 +170,44 @@ async function buildProxyAuthHeaders(
 
 // ─── Security Helpers ────────────────────────────────────────────────────────
 
-function isPrivateHostname(hostname: string): boolean {
-  // Loopback
-  if (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === '::1' ||
-    hostname === '[::1]'
-  ) {
-    return true;
-  }
+const MAX_REDIRECTS = 5;
 
-  // Private IPv4 ranges
-  const parts = hostname.split('.').map(Number);
-  if (parts.length === 4 && parts.every((p) => !Number.isNaN(p))) {
-    // 10.0.0.0/8
-    if (parts[0] === 10) return true;
-    // 172.16.0.0/12
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    // 192.168.0.0/16
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    // 169.254.0.0/16 (link-local)
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    // 0.0.0.0
-    if (parts.every((p) => p === 0)) return true;
-  }
+function blockedResponse(err: unknown): NextResponse {
+  const message = err instanceof Error ? err.message : 'URL not allowed';
+  const status = err instanceof BlockedUrlError ? err.status : 400;
+  return NextResponse.json({ error: message }, { status });
+}
 
-  // Metadata endpoints (cloud providers)
-  if (
-    hostname === '169.254.169.254' ||
-    hostname === 'metadata.google.internal'
-  ) {
-    return true;
+/**
+ * GET `url`, following redirects by hand so credentials only follow
+ * same-origin redirects, as browsers do. Every hop's host is checked when
+ * publicFetch connects to it; IP literals are refused here first.
+ */
+async function fetchFollowingSafely(
+  url: string,
+  authHeaders: Record<string, string>,
+  signal: AbortSignal,
+): Promise<Response> {
+  let current = new URL(url);
+  const origin = current.origin;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (hop > 0) assertPublicHttpUrl(current.href);
+    const response = await publicFetch(current, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'MobilityDatabase-GBFSVisualizer/1.0',
+        ...(current.origin === origin ? authHeaders : {}),
+      },
+      redirect: 'manual',
+      signal,
+    });
+    const location = response.headers.get('location');
+    if (response.status < 300 || response.status >= 400 || location == null) {
+      return response;
+    }
+    await response.body?.cancel();
+    current = new URL(location, current);
   }
-
-  return false;
+  throw new Error(`Too many redirects (more than ${MAX_REDIRECTS})`);
 }
