@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useGbfsFetchJson } from './useGbfsFetchJson';
+import { useGbfsCacheScope, useGbfsFetchJson } from './useGbfsFetchJson';
 import {
   parseAutoDiscovery,
   buildGbfsFeedData,
@@ -20,14 +20,22 @@ interface UseGbfsFeedDataResult {
 }
 
 // Recently loaded feeds, so moving between the report and its expanded map
-// shows the map at once instead of downloading the feed again.
+// shows the map at once instead of downloading the feed again. In memory
+// only, and keyed by credentials scope so a feed loaded with credentials is
+// never shown after they change.
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const feedCache = new Map<string, { data: GbfsFeedData; at: number }>();
 
-function cachedFeed(url: string | null): GbfsFeedData | null {
+const cacheKey = (url: string, scope: string): string => `${scope}|${url}`;
+
+function cachedFeed(url: string | null, scope: string): GbfsFeedData | null {
   if (url == null) return null;
-  const hit = feedCache.get(url);
-  return hit != null && Date.now() - hit.at < CACHE_TTL_MS ? hit.data : null;
+  const key = cacheKey(url, scope);
+  const hit = feedCache.get(key);
+  if (hit == null) return null;
+  if (Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
+  feedCache.delete(key);
+  return null;
 }
 
 /**
@@ -38,8 +46,9 @@ function cachedFeed(url: string | null): GbfsFeedData | null {
 export function useGbfsFeedData(
   autoDiscoveryUrl: string | null,
 ): UseGbfsFeedDataResult {
+  const scope = useGbfsCacheScope();
   const [feedData, setFeedData] = useState<GbfsFeedData | null>(() =>
-    cachedFeed(autoDiscoveryUrl),
+    cachedFeed(autoDiscoveryUrl, scope),
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,18 +58,26 @@ export function useGbfsFeedData(
 
   const fetchFeedData = useCallback(
     async (force = false) => {
+      // Abort previous request: only the latest load may commit.
+      abortRef.current?.abort();
+      abortRef.current = null;
+
       if (autoDiscoveryUrl == null || autoDiscoveryUrl.trim() === '') return;
-      const cached = force ? null : cachedFeed(autoDiscoveryUrl);
+      const cached = force ? null : cachedFeed(autoDiscoveryUrl, scope);
       if (cached != null) {
         setFeedData(cached);
+        setError(null);
+        setLoading(false);
         return;
       }
 
-      // Abort previous request
-      abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
+      // A refresh keeps the current feed on screen while it reloads; another
+      // feed (or credentials) must not show the previous one, nor fall back
+      // to it if this load fails.
+      if (!force) setFeedData(null);
       setLoading(true);
       setError(null);
 
@@ -92,14 +109,20 @@ export function useGbfsFeedData(
 
         for (const [key, url] of urlEntries) {
           if (url != null) {
+            // A missing or broken optional file leaves its part of the map
+            // empty, but cancellation must not pass for an empty file.
             feedPromises[key] = fetchJson(url, controller.signal).catch(
-              () => ({}),
+              (err: unknown) => {
+                if (controller.signal.aborted) throw err;
+                return {};
+              },
             );
           }
         }
 
         const keys = Object.keys(feedPromises);
         const values = await Promise.all(Object.values(feedPromises));
+        if (controller.signal.aborted) return;
 
         const responses: ParsedFeedResponses = {
           autoDiscovery,
@@ -111,18 +134,25 @@ export function useGbfsFeedData(
 
         // 4. Build unified data
         const data = buildGbfsFeedData(responses);
-        feedCache.set(autoDiscoveryUrl, { data, at: Date.now() });
+        feedCache.set(cacheKey(autoDiscoveryUrl, scope), {
+          data,
+          at: Date.now(),
+        });
         setFeedData(data);
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
         setError(
           err instanceof Error ? err.message : 'Failed to load GBFS data',
         );
       } finally {
-        setLoading(false);
+        // A newer load owns the loading state once this one is superseded.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setLoading(false);
+        }
       }
     },
-    [autoDiscoveryUrl, fetchJson],
+    [autoDiscoveryUrl, fetchJson, scope],
   );
 
   useEffect(() => {
