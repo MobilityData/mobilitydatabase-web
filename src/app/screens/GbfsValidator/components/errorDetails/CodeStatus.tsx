@@ -110,7 +110,7 @@ export function CodeStatus({
       </Box>
     );
   }
-  if (view.target == null) {
+  if (!view.targetFound) {
     return (
       <Typography variant='body2' color='text.secondary'>
         This location no longer exists in the file. It may have changed since

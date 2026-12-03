@@ -34,6 +34,7 @@ import { matchesErrorLink, readErrorLink } from './errorLink';
 import { takeOpenedFromReport } from './expandedMapNav';
 import { useGbfsFeedData } from './hooks/useGbfsFeedData';
 import { getErrorLocation } from './mapErrorOverlay';
+import { isInLanguage, useReportLanguage } from './reportLanguage';
 
 const GbfsVisualizationMap = dynamic(
   async () =>
@@ -62,6 +63,9 @@ export default function ExpandedMapView(): ReactElement {
   const feedUrl = searchParams.get('AutoDiscoveryUrl');
   const { auth } = useGbfsAuth();
   const validationResult = useSelector(selectGbfsValidationResult);
+  // The report's language: the map draws its files, and a linked error is
+  // looked up in them.
+  const { selectedLanguage } = useReportLanguage(validationResult);
   const validationParams = useSelector(selectGbfsValidationParams);
   const validating = useSelector(selectGbfsValidationLoading);
   const {
@@ -69,7 +73,7 @@ export default function ExpandedMapView(): ReactElement {
     loading: mapLoading,
     error: mapError,
     refresh,
-  } = useGbfsFeedData(feedUrl);
+  } = useGbfsFeedData(feedUrl, selectedLanguage);
 
   // Reuse the report's validation when it is for this feed.
   const sameFeed = validationParams?.feedUrl === feedUrl;
@@ -124,7 +128,7 @@ export default function ExpandedMapView(): ReactElement {
     const link = readErrorLink(searchParams);
     if (link?.error == null || validationResult == null) return;
     const file = validationResult.summary?.files?.find(
-      (f) => f.name === link.file,
+      (f) => f.name === link.file && isInLanguage(f, selectedLanguage),
     );
     const error = file?.errors?.find((e) => matchesErrorLink(e, link));
     if (file == null || error == null) return;
@@ -143,10 +147,12 @@ export default function ExpandedMapView(): ReactElement {
     return () => {
       window.clearTimeout(id);
     };
-  }, [mapReady, feedData, validationResult]);
+  }, [mapReady, feedData, validationResult, selectedLanguage]);
 
   const files = validationResult?.summary?.files;
-  const detailsFile = files?.find((f) => f.name === details?.fileName);
+  const detailsFile = files?.find(
+    (f) => f.name === details?.fileName && isInLanguage(f, selectedLanguage),
+  );
   const detailsLocation =
     details != null && feedData != null
       ? getErrorLocation(

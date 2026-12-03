@@ -23,7 +23,6 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import {
   Fragment,
@@ -54,6 +53,7 @@ import {
   OCCURRENCE_BATCH,
 } from './occurrenceBatch';
 import { recordLabel, reportedValue } from './recordLabel';
+import { isInLanguage, useReportLanguage } from './reportLanguage';
 import {
   rowButtonOutlineErrorSx,
   rowButtonOutlinePrimarySx,
@@ -747,40 +747,17 @@ export default function ValidationResults({
     () => distinctFiles(validationResult?.summary?.files ?? []),
     [validationResult],
   );
-  const languages = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          allFiles.map((f) => f.language).filter((l): l is string => l != null),
-        ),
-      ).sort(),
-    [allFiles],
-  );
   // The language and the linked error both live in the URL, so a copied
   // link reopens the page on the same view.
   const searchParams = useSearchParams();
   const link = useMemo(() => readErrorLink(searchParams), [searchParams]);
-  const urlLanguage = searchParams.get('lang') ?? '';
-  // Without a choice in the URL: the page's language, then English, then
-  // whatever the feed has first.
-  const locale = useLocale();
-  const selectedLanguage = languages.includes(urlLanguage)
-    ? urlLanguage
-    : (languages.find((l) => l.toLowerCase().startsWith(locale)) ??
-      languages.find((l) => l.toLowerCase().startsWith('en')) ??
-      languages[0] ??
-      '');
+  const { languages, selectedLanguage } = useReportLanguage(validationResult);
 
   const files = useMemo(
     () =>
       sortFilesByStatus(
         groupErrorsByFile(
-          allFiles.filter(
-            (f) =>
-              f.language == null ||
-              selectedLanguage === '' ||
-              f.language === selectedLanguage,
-          ),
+          allFiles.filter((f) => isInLanguage(f, selectedLanguage)),
         ),
       ),
     [allFiles, selectedLanguage],

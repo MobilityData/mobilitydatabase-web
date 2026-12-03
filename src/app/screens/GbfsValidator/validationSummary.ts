@@ -1,5 +1,6 @@
 import type { GbfsFeedData } from '../../services/gbfs/gbfs-feed-types';
 import {
+  distinctFiles,
   groupErrorsByFile,
   withoutLanguageRepeats,
   type GbfsFile,
@@ -20,6 +21,11 @@ export function summarizeValidation(
   files: GbfsFile[],
   validatorVersion: string | undefined,
 ): ValidationSummary {
+  // A file is valid when its own copy has no errors, so validity is judged
+  // before errors repeated across language copies are counted once.
+  const validFileCount = groupErrorsByFile(distinctFiles(files)).filter(
+    (f) => f.total === 0 && f.systemErrors.length === 0,
+  ).length;
   // Each distinct error once, not once per language copy of its file.
   files = withoutLanguageRepeats(files);
   const grouped = groupErrorsByFile(files);
@@ -43,9 +49,7 @@ export function summarizeValidation(
     isValidFeed: numberOfErrors + numberOfSystemErrors === 0,
     validatorVersion: validatorVersion ?? 'N/A',
     fileCount: grouped.length,
-    validFileCount: grouped.filter(
-      (f) => f.total === 0 && f.systemErrors.length === 0,
-    ).length,
+    validFileCount,
   };
 }
 

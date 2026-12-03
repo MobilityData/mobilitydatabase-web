@@ -56,6 +56,23 @@ export function detectGbfsVersion(
 }
 
 /**
+ * The language whose files parseAutoDiscovery picks: `language` when the
+ * feed has it, else its first. Undefined for v3.0, whose files are not per
+ * language.
+ */
+export function autoDiscoveryLanguage(
+  autoDiscovery: Record<string, unknown>,
+  language?: string,
+): string | undefined {
+  const data = autoDiscovery.data as Record<string, unknown> | undefined;
+  if (data == null || Array.isArray(data.feeds)) return undefined;
+  const langKeys = Object.keys(data);
+  return language != null && langKeys.includes(language)
+    ? language
+    : langKeys[0];
+}
+
+/**
  * Extract feed URLs from a GBFS auto-discovery response.
  * Handles both v3.0 (flat) and v1.x–2.x (language-nested) structures.
  * @param language - Preferred language for v1.x–2.x feeds. Falls back to first available.
@@ -74,9 +91,7 @@ export function parseAutoDiscovery(
     feeds = data.feeds as GbfsAutoDiscoveryFeed[];
   } else {
     // v1.x–2.x: data.{lang}.feeds
-    const langKeys = Object.keys(data);
-    const selectedLang =
-      language != null && langKeys.includes(language) ? language : langKeys[0];
+    const selectedLang = autoDiscoveryLanguage(autoDiscovery, language);
 
     if (selectedLang != null) {
       const langData = data[selectedLang] as Record<string, unknown>;
@@ -291,7 +306,17 @@ export function parseGeofencingZones(
   const features = geoData.features as Array<Record<string, unknown>>;
   if (!Array.isArray(features)) return undefined;
 
-  const parsedFeatures: GbfsGeofencingZone[] = features.map((f) => {
+  // A zone without a geometry (invalid, but seen) cannot be drawn or fitted;
+  // the validator still reports it.
+  const drawable = features.filter((f) => {
+    const geometry = f?.geometry as { type?: unknown } | null | undefined;
+    return (
+      geometry != null &&
+      (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon')
+    );
+  });
+
+  const parsedFeatures: GbfsGeofencingZone[] = drawable.map((f) => {
     const props = (f.properties ?? {}) as Record<string, unknown>;
     const rules = Array.isArray(props.rules)
       ? (props.rules as Array<Record<string, unknown>>).map((r) => ({
@@ -330,6 +355,8 @@ export function parseGeofencingZones(
 
 export interface ParsedFeedResponses {
   autoDiscovery: Record<string, unknown>;
+  /** The auto-discovery language the files were taken from (v1.x–2.x). */
+  language?: string;
   stationInfo?: Record<string, unknown>;
   stationStatus?: Record<string, unknown>;
   vehicles?: Record<string, unknown>;
@@ -395,6 +422,7 @@ export function buildGbfsFeedData(
     vehicleTypes,
     pricingPlans,
     geofencingZones,
+    language: responses.language,
   };
 }
 

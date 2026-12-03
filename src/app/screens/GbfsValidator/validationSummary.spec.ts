@@ -87,6 +87,28 @@ describe('validationSummary', () => {
     });
   });
 
+  describe('summarizeValidation across languages', () => {
+    it('counts each language copy with an error as failing', () => {
+      const files: GbfsFile[] = [
+        {
+          name: 'station_information',
+          language: 'en',
+          errors: [err('/data/stations/0/name')],
+          systemErrors: [],
+        },
+        {
+          name: 'station_information',
+          language: 'fr',
+          errors: [err('/data/stations/0/name')],
+          systemErrors: [],
+        },
+      ];
+      const summary = summarizeValidation(files, undefined);
+      expect(summary.numberOfErrors).toBe(1);
+      expect(summary.validFileCount).toBe(0);
+    });
+  });
+
   describe('feedDisplayName', () => {
     it('prefers the system name, then the URL host', () => {
       const url = 'https://gbfs.example.com/gbfs/2-2/gbfs.json';

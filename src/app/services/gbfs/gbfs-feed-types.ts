@@ -126,6 +126,11 @@ export interface GbfsFeedData {
     timezone?: string;
     language?: string;
   };
+  /**
+   * The language the files were loaded in (GBFS v1.x–2.x); undefined when
+   * files are not per language.
+   */
+  language?: string;
   /** In station_information order: `stations[i]` is that file's entry i. */
   stations: GbfsStationWithStatus[];
   /**

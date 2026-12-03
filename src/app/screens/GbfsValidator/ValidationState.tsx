@@ -64,6 +64,7 @@ import {
   replaceErrorLink,
 } from './errorLink';
 import { getErrorLocation } from './mapErrorOverlay';
+import { isInLanguage, useReportLanguage } from './reportLanguage';
 import ValidationResults, { type ErrorTarget } from './ValidationResults';
 import { ValidationErrorAlert } from './ValidationErrorAlert';
 import {
@@ -184,6 +185,8 @@ export default function ValidationState(): ReactElement {
   const { auth } = useGbfsAuth();
   const loadingState = useSelector(selectGbfsValidationLoading);
   const validationResult = useSelector(selectGbfsValidationResult);
+  // The map loads the report's language, so errors point at its records.
+  const { selectedLanguage } = useReportLanguage(validationResult);
   const validationError = useSelector(selectGbfsValidationError);
   const feedUrl = searchParams.get('AutoDiscoveryUrl');
   const [longLoadingState, setLongLoadingState] = useState(false);
@@ -199,7 +202,7 @@ export default function ValidationState(): ReactElement {
     loading: mapLoading,
     error: mapError,
     refresh: refreshMapData,
-  } = useGbfsFeedData(feedUrl);
+  } = useGbfsFeedData(feedUrl, selectedLanguage);
 
   const hasValidationError = validationError != null && validationError !== '';
   const showSummarySkeleton = loadingState || validationResult == null;
@@ -332,7 +335,9 @@ export default function ValidationState(): ReactElement {
     if (link != null) replaceErrorLink({ file: link.file, group: link.group });
   };
   // The file's schema carries the allowed values for enum errors.
-  const detailsFile = files?.find((f) => f.name === details?.fileName);
+  const detailsFile = files?.find(
+    (f) => f.name === details?.fileName && isInLanguage(f, selectedLanguage),
+  );
   const detailsSchema = detailsFile?.schema;
   const canShowDetailsOnMap =
     details != null &&

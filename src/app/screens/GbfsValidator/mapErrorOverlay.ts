@@ -5,7 +5,24 @@ import type {
   GbfsVehicle,
 } from '../../services/gbfs/gbfs-feed-types';
 import { hasPosition } from '../../services/gbfs/gbfs-feed-parser';
-import { withoutLanguageRepeats } from './errorGrouping';
+import { withoutLanguageRepeats, type GbfsFile } from './errorGrouping';
+
+/**
+ * The files whose errors can be placed on the map: those of the language it
+ * loaded. Errors point at indices in their own file, and another language's
+ * copy can list records in another order. When the map's language is not
+ * among the files' (labels differ), all are kept rather than none.
+ */
+export function filesOnMap(
+  files: GbfsFile[],
+  feedData: GbfsFeedData,
+): GbfsFile[] {
+  const language = feedData.language;
+  if (language == null || !files.some((f) => f.language === language)) {
+    return files;
+  }
+  return files.filter((f) => f.language == null || f.language === language);
+}
 
 /**
  * Maps validation errors to geographic locations (stations/vehicles) so
@@ -36,7 +53,9 @@ export function buildErrorGeoJSON(
   >();
 
   // Each distinct error once, not once per language copy of its file.
-  const files = withoutLanguageRepeats(validationResult.summary?.files ?? []);
+  const files = withoutLanguageRepeats(
+    filesOnMap(validationResult.summary?.files ?? [], feedData),
+  );
 
   for (const file of files) {
     if (file.errors == null || file.errors.length === 0) continue;

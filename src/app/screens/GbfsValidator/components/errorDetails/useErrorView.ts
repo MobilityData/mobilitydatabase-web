@@ -3,17 +3,12 @@
 import { useMemo } from 'react';
 import {
   errorFacts,
-  formatJsonLines,
-  lineRange,
   recordInfo,
-  recordPointer,
-  targetRange,
   type ErrorFacts,
   type JSONValue,
-  type JsonLine,
-  type LineRange,
   type RecordInfo,
 } from './jsonLines';
+import { resolveJsonPointer } from '../../errorDetailsUtils';
 import type { FileError } from '../../errorGrouping';
 import { useFileJson, type FileJsonState } from './useFileJson';
 
@@ -29,10 +24,11 @@ export interface ErrorView {
   file: FileJsonState;
   json: JSONValue | null;
   facts: ErrorFacts | null;
-  /** The whole file, formatted (long arrays off the error's path collapsed). */
-  lines: JsonLine[];
-  target: LineRange | null;
-  record: LineRange | null;
+  /**
+   * Whether the error's location is still in the file (for a missing key,
+   * the object that lacks it).
+   */
+  targetFound: boolean;
   recordInfo: RecordInfo | null;
 }
 
@@ -48,27 +44,15 @@ export function useErrorView(target: ErrorTarget | null): ErrorView {
     [error, json, schema, fileName],
   );
   const pointer = facts?.pointer ?? null;
-  const missingKey = facts?.missingKey ?? null;
 
-  const lines = useMemo(
+  // Checked by pointer, not by formatting the file: the dialog formats only
+  // the part it shows.
+  const targetFound = useMemo(
     () =>
-      json != null && pointer != null
-        ? formatJsonLines(json, {
-            focus: pointer,
-            collapseOver: 50,
-            missingKey,
-          })
-        : [],
-    [json, pointer, missingKey],
-  );
-
-  const range = useMemo(
-    () => (pointer != null ? targetRange(lines, pointer, missingKey) : null),
-    [lines, pointer, missingKey],
-  );
-  const record = useMemo(
-    () => (pointer != null ? lineRange(lines, recordPointer(pointer)) : null),
-    [lines, pointer],
+      json != null &&
+      pointer != null &&
+      resolveJsonPointer(json, pointer) !== undefined,
+    [json, pointer],
   );
   const info = useMemo(
     () =>
@@ -82,9 +66,7 @@ export function useErrorView(target: ErrorTarget | null): ErrorView {
     file,
     json,
     facts,
-    lines,
-    target: range,
-    record,
+    targetFound,
     recordInfo: info,
   };
 }
