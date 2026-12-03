@@ -126,7 +126,13 @@ export interface GbfsFeedData {
     timezone?: string;
     language?: string;
   };
+  /** In station_information order: `stations[i]` is that file's entry i. */
   stations: GbfsStationWithStatus[];
+  /**
+   * station_status's station_id at each index, which can differ from
+   * station_information's order (errors point at file indices).
+   */
+  stationStatusIds?: string[];
   vehicles: GbfsVehicle[];
   vehicleTypes: GbfsVehicleType[];
   pricingPlans: GbfsPricingPlan[];

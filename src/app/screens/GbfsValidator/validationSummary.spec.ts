@@ -59,6 +59,26 @@ describe('validationSummary', () => {
       });
     });
 
+    it('counts one unique error for the same problem in two languages', () => {
+      const files: GbfsFile[] = [
+        {
+          name: 'station_information',
+          language: 'en',
+          url: 'https://example.com/en/station_information.json',
+          errors: [err('/data/stations/0/name')],
+        },
+        {
+          name: 'station_information',
+          language: 'fr',
+          url: 'https://example.com/fr/station_information.json',
+          errors: [err('/data/stations/1/name')],
+        },
+      ];
+      const summary = summarizeValidation(files, undefined);
+      expect(summary.numberOfErrors).toBe(2);
+      expect(summary.uniqueErrorCount).toBe(1);
+    });
+
     it('falls back to N/A and reports a valid feed when there is nothing wrong', () => {
       const summary = summarizeValidation([], undefined);
       expect(summary.gbfsVersion).toBe('N/A');

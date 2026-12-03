@@ -5,6 +5,8 @@ import type {
   GbfsVehicleType,
 } from '../services/gbfs/gbfs-feed-types';
 import type { GbfsMapFilters } from './GbfsMap/GbfsMapFilterPanel';
+import { hasPosition } from '../services/gbfs/gbfs-feed-parser';
+import { recordKey } from '../screens/GbfsValidator/mapErrorOverlay';
 
 // ─── GeoJSON Feature Builders ────────────────────────────────────────────────
 
@@ -22,9 +24,11 @@ export function stationsToGeoJSON(
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
+    // Index first: record_key is the station's index in `stations`.
     features: stations
-      .filter((s) => s.lat !== 0 || s.lon !== 0)
-      .filter((s) => {
+      .map((station, index) => ({ station, index }))
+      .filter(({ station: s }) => hasPosition(s))
+      .filter(({ station: s }) => {
         if (filters == null) return true;
         if (!filters.showStations) return false;
         const isVirtual = s.is_virtual_station === true;
@@ -32,7 +36,7 @@ export function stationsToGeoJSON(
         if (!isVirtual && !filters.showPhysicalStations) return false;
         return true;
       })
-      .map((station) => ({
+      .map(({ station, index }) => ({
         type: 'Feature' as const,
         geometry: {
           type: 'Point' as const,
@@ -40,6 +44,7 @@ export function stationsToGeoJSON(
         },
         properties: {
           id: station.station_id,
+          record_key: recordKey('station', index),
           name: station.name,
           is_virtual: station.is_virtual_station === true,
           has_area: station.station_area != null,
@@ -70,9 +75,11 @@ export function vehiclesToGeoJSON(
 
   return {
     type: 'FeatureCollection',
+    // Index first: record_key is the vehicle's index in `vehicles`.
     features: vehicles
-      .filter((v) => v.lat !== 0 || v.lon !== 0)
-      .filter((v) => {
+      .map((vehicle, index) => ({ vehicle, index }))
+      .filter(({ vehicle: v }) => hasPosition(v))
+      .filter(({ vehicle: v }) => {
         if (filters == null) return true;
         if (!filters.showVehicles) return false;
         const vType =
@@ -84,7 +91,7 @@ export function vehiclesToGeoJSON(
           return false;
         return true;
       })
-      .map((vehicle) => {
+      .map(({ vehicle, index }) => {
         const vType =
           vehicle.vehicle_type_id != null
             ? typeMap.get(vehicle.vehicle_type_id)
@@ -98,6 +105,7 @@ export function vehiclesToGeoJSON(
           },
           properties: {
             id: vehicle.vehicle_id,
+            record_key: recordKey('vehicle', index),
             form_factor: knownFormFactor(vType?.form_factor ?? 'other'),
             propulsion_type: vType?.propulsion_type ?? '',
             vehicle_type_name: vType?.name ?? '',
