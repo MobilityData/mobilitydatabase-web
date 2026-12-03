@@ -1,5 +1,6 @@
 import { groupErrorsByFile, type FileError } from './errorGrouping';
 import {
+  errorIssueId,
   groupPathOf,
   readErrorLink,
   resolveErrorLink,
@@ -103,6 +104,46 @@ describe('errorLink', () => {
       });
       expect(resolved?.groupKeys).toHaveLength(2);
       expect(resolved?.error).toBeUndefined();
+    });
+
+    it('tells apart errors that share a path by their issue id', () => {
+      const missing = (prop: string): FileError => ({
+        instancePath: '#/data/stations/0',
+        keyword: 'required',
+        message: `#/data/stations/0: required key [${prop}] not found`,
+        schemaPath: '',
+      });
+      const shared = groupErrorsByFile([
+        {
+          name: 'station_information',
+          errors: [missing('name'), missing('lat')],
+        },
+      ]);
+      const lat = missing('lat');
+      const issue = errorIssueId(lat);
+      expect(issue).toMatch(/^required-[0-9a-z]{6}$/);
+      expect(issue).not.toBe(errorIssueId(missing('name')));
+
+      const link = readErrorLink(
+        new URLSearchParams(
+          withErrorLink('', {
+            file: 'station_information',
+            error: '#/data/stations/0',
+            issue,
+          }),
+        ),
+      );
+      expect(link?.issue).toBe(issue);
+      expect(resolveErrorLink(shared, link!)?.error?.message).toContain(
+        '[lat]',
+      );
+      // Links without an issue still open the first error at the path.
+      expect(
+        resolveErrorLink(shared, {
+          file: 'station_information',
+          error: '/data/stations/0',
+        })?.error?.message,
+      ).toContain('[name]');
     });
 
     it('ignores links to files or errors that no longer exist', () => {

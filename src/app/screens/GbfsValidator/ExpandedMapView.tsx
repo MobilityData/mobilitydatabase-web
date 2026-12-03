@@ -30,7 +30,7 @@ import {
 } from '../../store/gbfs-validator-selectors';
 import { ErrorDetailsDialog } from './components/ErrorDetailsDialog';
 import type { FileError } from './errorGrouping';
-import { readErrorLink } from './errorLink';
+import { matchesErrorLink, readErrorLink } from './errorLink';
 import { takeOpenedFromReport } from './expandedMapNav';
 import { useGbfsFeedData } from './hooks/useGbfsFeedData';
 import { getErrorLocation } from './mapErrorOverlay';
@@ -126,9 +126,7 @@ export default function ExpandedMapView(): ReactElement {
     const file = validationResult.summary?.files?.find(
       (f) => f.name === link.file,
     );
-    const error = file?.errors?.find(
-      (e) => (e.instancePath ?? '').replace(/^#/, '') === link.error,
-    );
+    const error = file?.errors?.find((e) => matchesErrorLink(e, link));
     if (file == null || error == null) return;
     const loc = getErrorLocation(error.instancePath ?? '', link.file, feedData);
     if (loc == null) return;
