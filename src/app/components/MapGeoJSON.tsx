@@ -8,6 +8,7 @@ import MapGL, {
   Popup,
 } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { FeatureCollection } from 'geojson';
 import { type LngLatTuple } from '../types';
 import { useTranslations } from 'next-intl';
 import { PopupTable } from './PopupTable';
@@ -111,7 +112,7 @@ export const MapGeoJSON = (
         <Source
           id='geojson-source'
           type='geojson'
-          data={geoJSONData as GeoJSON.FeatureCollection}
+          data={geoJSONData as FeatureCollection}
         >
           <Layer
             id='geojson-fill'

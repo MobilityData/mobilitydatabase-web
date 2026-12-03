@@ -8,6 +8,7 @@ import MapGL, {
   MapProvider,
 } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Feature, Polygon } from 'geojson';
 import { type LngLatTuple } from '../types';
 import { Box } from '@mui/material';
 import { getBoundsFromCoordinates } from './GtfsVisualizationMap.functions';
@@ -38,7 +39,7 @@ export const Map = (
     coordinates.push(coordinates[0]);
   }
 
-  const polygonGeoJSON: GeoJSON.Feature<GeoJSON.Polygon> = {
+  const polygonGeoJSON: Feature<Polygon> = {
     type: 'Feature',
     geometry: {
       type: 'Polygon',
