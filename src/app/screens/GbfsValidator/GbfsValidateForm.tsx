@@ -374,7 +374,12 @@ export function GbfsValidateForm({
               component={LocaleLink}
               href={`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(feed.url)}`}
               clickable
-              onClick={onNavigate}
+              onClick={() => {
+                // Samples are public: never send the previous feed's
+                // credentials to them.
+                setAuth(undefined);
+                onNavigate?.();
+              }}
               variant='outlined'
               color='info'
               label={`${feed.name} ${feed.city}`}

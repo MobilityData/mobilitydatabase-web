@@ -10,6 +10,27 @@ import type { GbfsProxyRequest } from '../../../services/gbfs/gbfs-feed-types';
  */
 const corsCache = new Map<string, boolean>();
 
+// A cache scope per credentials object: GbfsAuthProvider replaces the object
+// whenever credentials change, so responses cached under one set of
+// credentials are never served under another (or under none).
+const authScopes = new WeakMap<object, string>();
+let nextAuthScope = 1;
+
+/**
+ * The scope to key cached GBFS responses by: 'public' without credentials,
+ * else an opaque id for the current credentials (never the secrets).
+ */
+export function useGbfsCacheScope(): string {
+  const { auth } = useGbfsAuth();
+  if (auth == null) return 'public';
+  let scope = authScopes.get(auth);
+  if (scope == null) {
+    scope = `auth-${nextAuthScope++}`;
+    authScopes.set(auth, scope);
+  }
+  return scope;
+}
+
 function getOrigin(url: string): string {
   try {
     return new URL(url).origin;
