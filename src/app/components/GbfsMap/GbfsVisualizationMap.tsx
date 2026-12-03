@@ -45,6 +45,7 @@ import {
 } from '../GbfsVisualizationMap.clustering';
 import {
   coordinateKey,
+  errorCountsByRecord,
   errorsByCoordinate,
   withErrorCounts,
 } from './errorBadges';
@@ -260,22 +261,26 @@ export const GbfsVisualizationMap = forwardRef<
   );
   const errorsAtCoordinateRef = useRef(errorsAtCoordinate);
   errorsAtCoordinateRef.current = errorsAtCoordinate;
+  const errorCounts = useMemo(
+    () => errorCountsByRecord(showErrors ? errorsGeoJSON : null),
+    [errorsGeoJSON, showErrors],
+  );
 
   const stationsGeoJSON = useMemo(() => {
     if (feedData == null) return null;
     return withErrorCounts(
       stationsToGeoJSON(feedData.stations, filters),
-      errorsAtCoordinate,
+      errorCounts,
     );
-  }, [feedData, filters, errorsAtCoordinate]);
+  }, [feedData, filters, errorCounts]);
 
   const vehiclesGeoJSON = useMemo(() => {
     if (feedData == null) return null;
     return withErrorCounts(
       vehiclesToGeoJSON(feedData.vehicles, feedData.vehicleTypes, filters),
-      errorsAtCoordinate,
+      errorCounts,
     );
-  }, [feedData, filters, errorsAtCoordinate]);
+  }, [feedData, filters, errorCounts]);
 
   // Every marker by its coordinates, so "See on map" can open its card.
   const markersRef = useRef<
@@ -679,18 +684,41 @@ export const GbfsVisualizationMap = forwardRef<
     };
   }, []);
 
-  // ─── Loading state ───────────────────────────────────────────────────────
+  // ─── Loading, error and empty states ────────────────────────────────────
+
+  // The map's own controls only render with the map, so a page that relies
+  // on onCollapse to leave (the expanded map) keeps a close button here.
+  const withCollapse = (content: React.ReactElement): React.ReactElement =>
+    onCollapse == null ? (
+      content
+    ) : (
+      <Box sx={{ position: 'relative', height: heightProp }}>
+        {content}
+        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>
+          <Tooltip title={t('closeExpandedMap')} placement='bottom'>
+            <IconButton
+              size='small'
+              onClick={onCollapse}
+              aria-label={t('closeExpandedMap')}
+              sx={MAP_BUTTON_SX}
+            >
+              <CloseIcon fontSize='small' />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+    );
 
   if (loading && feedData == null) {
-    return (
+    return withCollapse(
       <Box sx={{ borderRadius: 1, overflow: 'hidden' }}>
         <Skeleton variant='rectangular' height={500} />
-      </Box>
+      </Box>,
     );
   }
 
   if (error != null && feedData == null) {
-    return (
+    return withCollapse(
       <Box
         sx={{
           height: 200,
@@ -709,7 +737,7 @@ export const GbfsVisualizationMap = forwardRef<
             {t('retry')}
           </Button>
         )}
-      </Box>
+      </Box>,
     );
   }
 
@@ -721,7 +749,7 @@ export const GbfsVisualizationMap = forwardRef<
       (feedData.geofencingZones?.features.length ?? 0) > 0);
 
   if (!hasData && !loading) {
-    return (
+    return withCollapse(
       <Box
         sx={{
           height: 200,
@@ -733,7 +761,7 @@ export const GbfsVisualizationMap = forwardRef<
         <Typography variant='body2' color='text.secondary'>
           {t('noMapData')}
         </Typography>
-      </Box>
+      </Box>,
     );
   }
 

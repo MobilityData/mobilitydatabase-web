@@ -5,6 +5,7 @@ import {
   toPointer,
 } from './components/errorDetails/jsonLines';
 import type { FileError } from './errorGrouping';
+import { stationAtFileIndex, vehicleAtFileIndex } from './mapErrorOverlay';
 
 export interface RecordLabel {
   /** e.g. `Station #12`, or the file name for file-level errors. */
@@ -15,7 +16,7 @@ export interface RecordLabel {
 
 /**
  * Which record an error is about, in words. Names come from the parsed feed,
- * by the same index lookup the map uses, so they appear once it has loaded.
+ * by the same lookup the map uses, so they appear once it has loaded.
  */
 export function recordLabel(
   fileName: string,
@@ -29,13 +30,14 @@ export function recordLabel(
   const vehicle = pointer.match(/^\/data\/(?:bikes|vehicles)\/(\d+)/);
   const type = pointer.match(/^\/data\/vehicle_types\/(\d+)/);
   if (feedData != null) {
-    if (
-      station != null &&
-      (fileName === 'station_information' || fileName === 'station_status')
-    ) {
-      name = feedData.stations[Number(station[1])]?.name ?? null;
+    if (station != null) {
+      name =
+        stationAtFileIndex(fileName, Number(station[1]), feedData)?.station
+          .name ?? null;
     } else if (vehicle != null) {
-      name = feedData.vehicles[Number(vehicle[1])]?.vehicle_id ?? null;
+      name =
+        vehicleAtFileIndex(fileName, Number(vehicle[1]), feedData)
+          ?.vehicle_id ?? null;
     } else if (type != null) {
       const t = feedData.vehicleTypes[Number(type[1])];
       name = t?.name ?? t?.vehicle_type_id ?? null;

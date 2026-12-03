@@ -1,6 +1,7 @@
 // Validation errors are drawn as badges on the station or vehicle marker
 // they belong to. The error overlay (buildErrorGeoJSON) groups errors by
-// coordinate; these helpers hand each marker its count and errors.
+// coordinate for the popup, and tags each with its record; these helpers
+// hand each marker its own count and the errors at its position.
 
 type PointCollection = GeoJSON.FeatureCollection<GeoJSON.Point>;
 
@@ -21,27 +22,53 @@ export function errorsByCoordinate(
 }
 
 /**
+ * How many errors each record has, by record key (see recordKey in
+ * mapErrorOverlay). Counted per record, not per coordinate, so co-located
+ * stations or vehicles each show only their own errors.
+ */
+export function errorCountsByRecord(
+  errors: PointCollection | null,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const f of errors?.features ?? []) {
+    const raw = f.properties?._errors;
+    if (typeof raw !== 'string') continue;
+    let list: unknown;
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(list)) continue;
+    for (const e of list as Array<{ recordKey?: unknown }>) {
+      if (typeof e.recordKey !== 'string') continue;
+      counts.set(e.recordKey, (counts.get(e.recordKey) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
  * The markers with an `error_count` each (0 when clean), which their badge
- * shows and their cluster sums, and an `error_key` for finding their errors
- * on click. The key is kept as a property because the geometry MapLibre
- * returns for a clicked feature is rounded to its tile grid, so it no longer
- * matches the error's coordinates.
+ * shows and their cluster sums, and an `error_key` for finding the errors at
+ * their position on click. The key is kept as a property because the geometry
+ * MapLibre returns for a clicked feature is rounded to its tile grid, so it
+ * no longer matches the error's coordinates.
  */
 export function withErrorCounts(
   markers: PointCollection,
-  errors: Map<string, Record<string, unknown>>,
+  counts: Map<string, number>,
 ): PointCollection {
   return {
     ...markers,
     features: markers.features.map((f) => {
-      const key = coordinateKey(f.geometry.coordinates);
-      const count = Number(errors.get(key)?.errorCount) || 0;
+      const count = counts.get(String(f.properties?.record_key)) ?? 0;
       return {
         ...f,
         properties: {
           ...f.properties,
           error_count: count,
-          error_key: count > 0 ? key : '',
+          error_key: count > 0 ? coordinateKey(f.geometry.coordinates) : '',
         },
       };
     }),

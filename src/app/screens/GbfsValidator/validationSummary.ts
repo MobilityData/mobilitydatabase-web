@@ -35,7 +35,11 @@ export function summarizeValidation(
     gbfsVersion: files.find((f) => f.version != null)?.version ?? 'N/A',
     numberOfErrors,
     numberOfSystemErrors,
-    uniqueErrorCount: grouped.reduce((acc, f) => acc + f.groups.length, 0),
+    // A problem found in several language copies of a file (at different
+    // records) is still one kind of error.
+    uniqueErrorCount: new Set(
+      grouped.flatMap((f) => f.groups.map((g) => `${f.fileName}|${g.key}`)),
+    ).size,
     isValidFeed: numberOfErrors + numberOfSystemErrors === 0,
     validatorVersion: validatorVersion ?? 'N/A',
     fileCount: grouped.length,

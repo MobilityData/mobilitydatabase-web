@@ -109,7 +109,7 @@ export function parseStations(data: Record<string, unknown>): GbfsStation[] {
   const stationsData = extractDataArray(data, ['stations']);
   return stationsData.map(
     (s: Record<string, unknown>): GbfsStation => ({
-      station_id: String(s.station_id ?? ''),
+      station_id: toText(s.station_id ?? ''),
       name: resolveName(s.name, resolveName(s.station_name, '')),
       lat: Number(s.lat ?? 0),
       lon: Number(s.lon ?? 0),
@@ -119,7 +119,7 @@ export function parseStations(data: Record<string, unknown>): GbfsStation[] {
       rental_methods: Array.isArray(s.rental_methods)
         ? (s.rental_methods as string[])
         : undefined,
-      region_id: s.region_id != null ? String(s.region_id) : undefined,
+      region_id: s.region_id != null ? toText(s.region_id) : undefined,
       station_area:
         s.station_area != null &&
         typeof s.station_area === 'object' &&
@@ -137,18 +137,22 @@ export function parseStationStatuses(
   const statuses = extractDataArray(data, ['stations']);
   return statuses.map(
     (s: Record<string, unknown>): GbfsStationStatus => ({
-      station_id: String(s.station_id ?? ''),
+      station_id: toText(s.station_id ?? ''),
+      // v3.0 renamed num_bikes_available to num_vehicles_available.
       num_bikes_available:
-        s.num_bikes_available != null
-          ? Number(s.num_bikes_available)
-          : undefined,
+        s.num_vehicles_available != null
+          ? Number(s.num_vehicles_available)
+          : s.num_bikes_available != null
+            ? Number(s.num_bikes_available)
+            : undefined,
       num_docks_available:
         s.num_docks_available != null
           ? Number(s.num_docks_available)
           : undefined,
-      is_installed: s.is_installed !== false,
-      is_renting: s.is_renting !== false,
-      is_returning: s.is_returning !== false,
+      // Legacy feeds encode these flags as 0/1.
+      is_installed: isTruthyFlag(s.is_installed),
+      is_renting: isTruthyFlag(s.is_renting),
+      is_returning: isTruthyFlag(s.is_returning),
       last_reported:
         s.last_reported != null ? Number(s.last_reported) : undefined,
       vehicle_types_available: Array.isArray(s.vehicle_types_available)
@@ -179,9 +183,18 @@ export function mergeStationsWithStatus(
 
 // ─── Vehicle Parsing ─────────────────────────────────────────────────────────
 
-/** Free-floating vehicles have a position; docked ones report 0, 0. */
+/**
+ * Whether a record has a drawable position: finite, in range, and not 0, 0
+ * (what docked vehicles and records without coordinates report).
+ */
 export function hasPosition(v: { lat: number; lon: number }): boolean {
-  return v.lat !== 0 || v.lon !== 0;
+  return (
+    Number.isFinite(v.lat) &&
+    Number.isFinite(v.lon) &&
+    Math.abs(v.lat) <= 90 &&
+    Math.abs(v.lon) <= 180 &&
+    (v.lat !== 0 || v.lon !== 0)
+  );
 }
 
 /**
@@ -195,15 +208,15 @@ export function parseVehicles(data: Record<string, unknown>): GbfsVehicle[] {
   // position; the map skips them (see hasPosition).
   return vehicles.map(
     (v: Record<string, unknown>): GbfsVehicle => ({
-      vehicle_id: String(v.vehicle_id ?? v.bike_id ?? ''),
+      vehicle_id: toText(v.vehicle_id ?? v.bike_id ?? ''),
       lat: Number(v.lat ?? 0),
       lon: Number(v.lon ?? 0),
       is_reserved: v.is_reserved === true || v.is_reserved === 1,
       is_disabled: v.is_disabled === true || v.is_disabled === 1,
       vehicle_type_id:
-        v.vehicle_type_id != null ? String(v.vehicle_type_id) : undefined,
+        v.vehicle_type_id != null ? toText(v.vehicle_type_id) : undefined,
       pricing_plan_id:
-        v.pricing_plan_id != null ? String(v.pricing_plan_id) : undefined,
+        v.pricing_plan_id != null ? toText(v.pricing_plan_id) : undefined,
       current_fuel_percent:
         v.current_fuel_percent != null
           ? Number(v.current_fuel_percent)
@@ -212,7 +225,7 @@ export function parseVehicles(data: Record<string, unknown>): GbfsVehicle[] {
         v.current_range_meters != null
           ? Number(v.current_range_meters)
           : undefined,
-      station_id: v.station_id != null ? String(v.station_id) : undefined,
+      station_id: v.station_id != null ? toText(v.station_id) : undefined,
       _raw: v,
     }),
   );
@@ -226,16 +239,16 @@ export function parseVehicleTypes(
   const types = extractDataArray(data, ['vehicle_types']);
   return types.map(
     (t: Record<string, unknown>): GbfsVehicleType => ({
-      vehicle_type_id: String(t.vehicle_type_id ?? ''),
-      form_factor: String(t.form_factor ?? 'other'),
+      vehicle_type_id: toText(t.vehicle_type_id ?? ''),
+      form_factor: toText(t.form_factor ?? 'other'),
       propulsion_type:
-        t.propulsion_type != null ? String(t.propulsion_type) : undefined,
+        t.propulsion_type != null ? toText(t.propulsion_type) : undefined,
       name: t.name != null ? resolveName(t.name, '') : undefined,
       max_range_meters:
         t.max_range_meters != null ? Number(t.max_range_meters) : undefined,
       default_pricing_plan_id:
         t.default_pricing_plan_id != null
-          ? String(t.default_pricing_plan_id)
+          ? toText(t.default_pricing_plan_id)
           : undefined,
       _raw: t,
     }),
@@ -250,14 +263,14 @@ export function parsePricingPlans(
   const plans = extractDataArray(data, ['plans']);
   return plans.map(
     (p: Record<string, unknown>): GbfsPricingPlan => ({
-      plan_id: String(p.plan_id ?? ''),
+      plan_id: toText(p.plan_id ?? ''),
       name: resolveName(p.name, ''),
-      currency: String(p.currency ?? ''),
+      currency: toText(p.currency ?? ''),
       price: Number(p.price ?? 0),
       description:
         p.description != null ? resolveName(p.description, '') : undefined,
       is_taxable: p.is_taxable === true,
-      url: p.url != null ? String(p.url) : undefined,
+      url: p.url != null ? toText(p.url) : undefined,
       _raw: p,
     }),
   );
@@ -282,9 +295,13 @@ export function parseGeofencingZones(
     const props = (f.properties ?? {}) as Record<string, unknown>;
     const rules = Array.isArray(props.rules)
       ? (props.rules as Array<Record<string, unknown>>).map((r) => ({
-          ride_start_allowed: r.ride_start_allowed !== false,
-          ride_end_allowed: r.ride_end_allowed !== false,
-          ride_through_allowed: r.ride_through_allowed !== false,
+          // v2.1–2.2 has a single ride_allowed for both starting and
+          // ending; v2.3+ splits it in two.
+          ride_start_allowed: isTruthyFlag(
+            r.ride_start_allowed ?? r.ride_allowed,
+          ),
+          ride_end_allowed: isTruthyFlag(r.ride_end_allowed ?? r.ride_allowed),
+          ride_through_allowed: isTruthyFlag(r.ride_through_allowed),
           station_parking: r.station_parking === true,
           vehicle_type_ids: Array.isArray(r.vehicle_type_ids)
             ? (r.vehicle_type_ids as string[])
@@ -359,13 +376,13 @@ export function buildGbfsFeedData(
       (responses.systemInfo.data as Record<string, unknown>) ?? {};
     systemInfo = {
       system_id:
-        sysData.system_id != null ? String(sysData.system_id) : undefined,
+        sysData.system_id != null ? toText(sysData.system_id) : undefined,
       // Localized in v3.0 ([{ text, language }]), plain strings before.
       name: sysData.name != null ? resolveName(sysData.name) : undefined,
       operator:
         sysData.operator != null ? resolveName(sysData.operator) : undefined,
-      timezone: sysData.timezone != null ? String(sysData.timezone) : undefined,
-      language: sysData.language != null ? String(sysData.language) : undefined,
+      timezone: sysData.timezone != null ? toText(sysData.timezone) : undefined,
+      language: sysData.language != null ? toText(sysData.language) : undefined,
     };
   }
 
@@ -373,6 +390,7 @@ export function buildGbfsFeedData(
     version,
     systemInfo,
     stations: mergedStations,
+    stationStatusIds: statuses.map((s) => s.station_id),
     vehicles,
     vehicleTypes,
     pricingPlans,
@@ -381,6 +399,27 @@ export function buildGbfsFeedData(
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * A scalar field as text. Objects and arrays have no meaningful text form
+ * ("[object Object]"), so they read as `fallback`.
+ */
+function toText(value: unknown, fallback: string = ''): string {
+  if (typeof value === 'string') return value;
+  if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint'
+  ) {
+    return String(value);
+  }
+  return fallback;
+}
+
+/** A boolean flag that defaults to true when absent; 0 and false are off. */
+function isTruthyFlag(value: unknown): boolean {
+  return value !== false && value !== 0;
+}
 
 /**
  * Extract an array from the `data` field of a GBFS response.
@@ -440,5 +479,5 @@ function resolveName(value: unknown, fallback: string = ''): string {
     const result = getFirstValue(value as Record<string, unknown>);
     return result !== '' ? result : fallback;
   }
-  return value != null ? String(value) : fallback;
+  return value != null ? toText(value, fallback) : fallback;
 }

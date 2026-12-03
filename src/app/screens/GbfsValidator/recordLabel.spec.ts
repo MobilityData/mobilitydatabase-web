@@ -44,6 +44,25 @@ describe('recordLabel', () => {
     });
   });
 
+  it('names a station_status entry by its station_id, not its index', () => {
+    const reordered = {
+      ...feed,
+      stations: [
+        ...feed.stations,
+        { station_id: 'b', name: 'Berri / Ontario', lat: 45.6, lon: -73.6 },
+      ],
+      stationStatusIds: ['b', 'a'],
+    } as unknown as GbfsFeedData;
+    expect(
+      recordLabel('station_status', '#/data/stations/0/is_installed', reordered)
+        .name,
+    ).toBe('Berri / Ontario');
+    expect(
+      recordLabel('station_information', '#/data/stations/0/name', reordered)
+        .name,
+    ).toBe('Clark / Ontario');
+  });
+
   it('names a vehicle type', () => {
     expect(
       recordLabel('vehicle_types', '#/data/vehicle_types/0/form_factor', feed)
