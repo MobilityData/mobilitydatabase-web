@@ -57,7 +57,12 @@ import { ErrorDetailsDialog } from './components/ErrorDetailsDialog';
 import { ShareReportDialog } from './components/ShareReportDialog';
 import { GbfsValidateForm } from './GbfsValidateForm';
 import { useGbfsFeedData } from './hooks/useGbfsFeedData';
-import { groupPathOf, readErrorLink, replaceErrorLink } from './errorLink';
+import {
+  errorIssueId,
+  groupPathOf,
+  readErrorLink,
+  replaceErrorLink,
+} from './errorLink';
 import { getErrorLocation } from './mapErrorOverlay';
 import ValidationResults, { type ErrorTarget } from './ValidationResults';
 import { ValidationErrorAlert } from './ValidationErrorAlert';
@@ -94,6 +99,7 @@ function linkToError(
     file: fileName,
     group: groupPathOf(path),
     error: path,
+    issue: errorIssueId(error),
     map,
   });
 }

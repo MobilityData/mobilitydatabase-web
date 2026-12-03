@@ -11,18 +11,58 @@ import {
  *   ?AutoDiscoveryUrl=…&lang=fr&file=station_status
  *     &group=/data/stations/*\/is_installed    (an expanded error row)
  *     &error=/data/stations/12/is_installed   (one occurrence: opens details)
+ *     &issue=type-1k9x2m                      (which error at that path)
  *     &map=1                                  (…shown on the map instead)
  *
- * Paths are stored without the validator's leading `#`.
+ * Paths are stored without the validator's leading `#`. Several errors can
+ * share a path (a station missing both `name` and `lat`), so `issue` names
+ * the error: its keyword, readable, plus a short hash of its message.
  */
 export interface ErrorLink {
   file: string;
   group?: string;
   error?: string;
+  issue?: string;
   map?: boolean;
 }
 
-const LINK_PARAMS = ['file', 'group', 'error', 'map'] as const;
+const LINK_PARAMS = ['file', 'group', 'error', 'issue', 'map'] as const;
+
+/** 32-bit FNV-1a, as 6 base-36 characters: short, stable, not secret. */
+function shortHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36).padStart(7, '0').slice(-6);
+}
+
+/**
+ * The `issue` id of an error, e.g. `required-0k3f9a`: its keyword, so the
+ * link says what kind of problem it is, and a hash of its message, so two
+ * errors at the same path get different ids.
+ */
+export function errorIssueId(
+  error: Pick<FileError, 'keyword' | 'message'>,
+): string {
+  const kind =
+    (error.keyword ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'error';
+  return `${kind}-${shortHash(`${error.keyword ?? ''}|${error.message ?? ''}`)}`;
+}
+
+/**
+ * Whether `error` is the occurrence `link` names. Links from before `issue`
+ * existed match on the path alone.
+ */
+export function matchesErrorLink(error: FileError, link: ErrorLink): boolean {
+  if (link.error == null) return false;
+  if (stripHash(error.instancePath ?? '') !== link.error) return false;
+  return link.issue == null || errorIssueId(error) === link.issue;
+}
 
 const stripHash = (path: string): string => path.replace(/^#/, '');
 
@@ -39,7 +79,14 @@ export function readErrorLink(params: {
   const error = params.get('error') ?? undefined;
   const group =
     params.get('group') ?? (error != null ? groupPathOf(error) : undefined);
-  return { file, group, error, map: params.get('map') === '1' };
+  const issue = params.get('issue') ?? undefined;
+  return {
+    file,
+    group,
+    error,
+    ...(issue != null ? { issue } : {}),
+    map: params.get('map') === '1',
+  };
 }
 
 /**
@@ -61,6 +108,7 @@ export function withErrorLink(
     params.set('file', link.file);
     if (link.group != null) params.set('group', stripHash(link.group));
     if (link.error != null) params.set('error', stripHash(link.error));
+    if (link.issue != null) params.set('issue', link.issue);
     if (link.map === true) params.set('map', '1');
   }
   const qs = params.toString();
@@ -103,8 +151,8 @@ export function resolveErrorLink(
   if (fg == null) return null;
   if (link.error != null) {
     for (const group of fg.groups) {
-      const occ = group.occurrences.find(
-        (o) => stripHash(o.error.instancePath ?? '') === link.error,
+      const occ = group.occurrences.find((o) =>
+        matchesErrorLink(o.error, link),
       );
       if (occ != null) {
         return {
