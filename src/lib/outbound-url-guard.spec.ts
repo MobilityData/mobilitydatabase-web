@@ -34,8 +34,27 @@ describe('isBlockedAddress', () => {
     'fc00::1',
     'fd12:3456::1',
     'fe80::1',
+    // reserved, documentation, benchmarking, multicast, broadcast
+    '192.0.2.1',
+    '198.18.0.1',
+    '203.0.113.5',
+    '240.0.0.1',
+    '224.0.0.1',
+    '255.255.255.255',
+    '2001:db8::1',
+    'ff02::1',
+    // IPv6 forms that carry an IPv4 address, and discard
+    '64:ff9b::7f00:1',
+    '2002:7f00:1::',
+    '2001::1',
+    '100::1',
   ])('blocks %s', (address) => {
     expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it('blocks anything that is not a canonical IP literal', () => {
+    expect(isBlockedAddress('example.com')).toBe(true);
+    expect(isBlockedAddress('0x7f.1')).toBe(true);
   });
 
   it.each(['8.8.8.8', '151.101.1.1', '2606:4700:4700::1111'])(

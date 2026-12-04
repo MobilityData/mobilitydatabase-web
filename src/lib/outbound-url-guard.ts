@@ -1,56 +1,22 @@
 import 'server-only';
 
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
+import ipaddr from 'ipaddr.js';
 import { Agent, fetch, type RequestInit, type Response } from 'undici';
 
 /**
  * SSRF guard for server-side fetches of user-supplied URLs (the GBFS proxy).
  * A URL is fetched only when it is HTTP(S) and every address its host
  * resolves to is publicly routable; the check runs inside the connection's
- * own DNS lookup (see guardedLookup). IPv4-mapped IPv6 addresses
- * (::ffff:127.0.0.1) are checked against the IPv4 rules by BlockList itself.
+ * own DNS lookup (see guardedLookup).
+ *
+ * "Publicly routable" is ipaddr.js's `unicast` range: everything it names as
+ * special (private, loopback, link-local and cloud metadata, carrier-grade
+ * NAT, multicast, reserved and documentation, NAT64, 6to4, Teredo, ...) is
+ * refused. IPv4-mapped IPv6 (::ffff:127.0.0.1) is checked as the IPv4
+ * address it carries.
  */
-
-const blocked = new BlockList();
-
-const IPV4_BLOCKED: Array<[string, number]> = [
-  ['0.0.0.0', 8], // "this" network
-  ['10.0.0.0', 8], // private
-  ['100.64.0.0', 10], // carrier-grade NAT
-  ['127.0.0.0', 8], // loopback
-  ['169.254.0.0', 16], // link-local, cloud metadata
-  ['172.16.0.0', 12], // private
-  ['192.0.0.0', 24], // IETF protocol assignments
-  ['192.0.2.0', 24], // documentation
-  ['192.88.99.0', 24], // 6to4 relay anycast
-  ['192.168.0.0', 16], // private
-  ['198.18.0.0', 15], // benchmarking
-  ['198.51.100.0', 24], // documentation
-  ['203.0.113.0', 24], // documentation
-  ['224.0.0.0', 4], // multicast
-  ['240.0.0.0', 4], // reserved, broadcast
-];
-
-const IPV6_BLOCKED: Array<[string, number]> = [
-  ['::', 128], // unspecified
-  ['::1', 128], // loopback
-  ['64:ff9b::', 96], // NAT64 (embeds IPv4)
-  ['64:ff9b:1::', 48], // local-use NAT64
-  ['100::', 64], // discard
-  ['2001:db8::', 32], // documentation
-  ['2002::', 16], // 6to4 (embeds IPv4)
-  ['fc00::', 7], // unique local
-  ['fe80::', 10], // link-local
-  ['ff00::', 8], // multicast
-];
-
-IPV4_BLOCKED.forEach(([net, prefix]) => {
-  blocked.addSubnet(net, prefix, 'ipv4');
-});
-IPV6_BLOCKED.forEach(([net, prefix]) => {
-  blocked.addSubnet(net, prefix, 'ipv6');
-});
 
 const PRIVATE_NETWORK_MESSAGE =
   'URLs targeting private/internal networks are not allowed';
@@ -70,11 +36,10 @@ export class BlockedUrlError extends Error {
 
 /** True when `address` (an IP literal) is not publicly routable. */
 export function isBlockedAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 4) return blocked.check(address, 'ipv4');
-  if (family === 6) return blocked.check(address, 'ipv6');
-  // Not an IP literal: refuse rather than guess.
-  return true;
+  // Only canonical literals: ipaddr.js also parses forms like 0x7f.1, which
+  // never come from DNS or a parsed URL. Anything else is refused.
+  if (isIP(address) === 0) return true;
+  return ipaddr.process(address).range() !== 'unicast';
 }
 
 /**
