@@ -1,7 +1,7 @@
 import type {
   UserDataset,
   UserDatasetStatus,
-} from '../../../../services/garage-service';
+} from '../../../services/garage-service';
 
 /** How often to refresh a dataset while it is being uploaded or converted. */
 export const DATASET_POLL_INTERVAL_MS = 3000;
@@ -14,7 +14,7 @@ export const MAX_FILENAME_LENGTH = 200;
 
 type ChipColor = 'default' | 'info' | 'success' | 'error';
 
-/** Translation key (under `account.garage.status`) and chip color per status. */
+/** Translation key (under `garage.status`) and chip color per status. */
 export const DATASET_STATUS_DISPLAY: Record<
   UserDatasetStatus,
   { labelKey: string; color: ChipColor }
@@ -80,7 +80,7 @@ export type FileValidationError = 'notZip' | 'empty' | 'nameTooLong';
 
 /**
  * Why a file can't be uploaded to the Garage, or null if it can. The key is a
- * translation key under `account.garage.upload.errors`.
+ * translation key under `garage.upload.errors`.
  */
 export function validateDatasetFile(file: {
   name: string;
@@ -105,7 +105,7 @@ export type UploadErrorKey =
   | 'createFailed';
 
 /**
- * Translation key (under `account.garage.upload.errors`) for a failed upload,
+ * Translation key (under `garage.upload.errors`) for a failed upload,
  * from the HTTP status of the call that failed and the step it failed at.
  */
 export function uploadErrorKey(

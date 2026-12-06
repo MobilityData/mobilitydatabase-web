@@ -20,8 +20,8 @@ import {
 import { useColorScheme } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import {
-  ACCOUNT_GARAGE_TARGET,
   ACCOUNT_TARGET,
+  GARAGE_TARGET,
   gbfsMetricsNavItems,
   gtfsMetricsNavItems,
   SIGN_IN_TARGET,
@@ -265,6 +265,35 @@ export default function DrawerContent({
                 </Button>
               </>
             )}
+            {isGarageEnabled && (
+              <>
+                {/* Workspace sub-section */}
+                <Typography
+                  variant='caption'
+                  fontWeight={700}
+                  sx={{
+                    px: 2,
+                    pt: 1.5,
+                    pb: 0.5,
+                    display: 'block',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {t('workspace')}
+                </Typography>
+                <Button
+                  variant='text'
+                  sx={mobileNavElementStyle}
+                  component={LocaleLink}
+                  href={GARAGE_TARGET}
+                  onClick={onClose}
+                >
+                  {t('garage')}
+                </Button>
+              </>
+            )}
           </AccordionDetails>
         </Accordion>
         {metricsOptionsEnabled && (
@@ -364,16 +393,6 @@ export default function DrawerContent({
               >
                 API Access
               </Button>
-              {isGarageEnabled && (
-                <Button
-                  variant='text'
-                  sx={mobileNavElementStyle}
-                  href={ACCOUNT_GARAGE_TARGET}
-                  onClick={onClose}
-                >
-                  Garage
-                </Button>
-              )}
             </AccordionDetails>
           </Accordion>
         ) : (

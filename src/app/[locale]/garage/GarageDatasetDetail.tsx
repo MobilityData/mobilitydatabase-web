@@ -27,18 +27,18 @@ import {
   DeleteOutlined,
   OpenInNewOutlined,
 } from '@mui/icons-material';
-import { Link as LocaleLink, useRouter } from '../../../../i18n/navigation';
-import { useAuthSession } from '../../../components/AuthSessionProvider';
-import { AccountSectionContainer } from '../AccountSectionContainer';
+import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
+import { useAuthSession } from '../../components/AuthSessionProvider';
+import { AccountSectionContainer } from '../account/AccountSectionContainer';
 import {
   deleteUserDataset,
   GARAGE_DATASET_SWR_KEY,
   GARAGE_DATASETS_SWR_KEY,
   getUserDataset,
   type UserDataset,
-} from '../../../services/garage-service';
-import { displayFormattedDate, formatDateShort } from '../../../utils/date';
-import { ACCOUNT_GARAGE_TARGET } from '../../../constants/Navigation';
+} from '../../services/garage-service';
+import { displayFormattedDate, formatDateShort } from '../../utils/date';
+import { GARAGE_TARGET } from '../../constants/Navigation';
 import CopyUrlButton from './components/CopyUrlButton';
 import DatasetStatusChip from './components/DatasetStatusChip';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
@@ -85,7 +85,7 @@ function FileUrlActions({
   url: string;
   name: string;
 }): React.ReactElement {
-  const t = useTranslations('account.garage.detail');
+  const t = useTranslations('garage.detail');
   return (
     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
       <CopyUrlButton url={url} label={`${t('copyUrl')}: ${name}`} />
@@ -110,7 +110,7 @@ function DatasetProgress({
 }: {
   dataset: UserDataset;
 }): React.ReactElement | null {
-  const t = useTranslations('account.garage.detail');
+  const t = useTranslations('garage.detail');
   switch (dataset.status) {
     case 'pending_upload':
       return (
@@ -167,7 +167,7 @@ export default function GarageDatasetDetail({
 }: {
   datasetId: string;
 }): React.ReactElement {
-  const t = useTranslations('account.garage');
+  const t = useTranslations('garage');
   const { isAuthenticated, uid } = useAuthSession();
   const router = useRouter();
   const { mutate: mutateCache } = useSWRConfig();
@@ -201,7 +201,7 @@ export default function GarageDatasetDetail({
           (current) => current?.filter((item) => item.id !== datasetId),
           { revalidate: false },
         );
-        router.push(ACCOUNT_GARAGE_TARGET);
+        router.push(GARAGE_TARGET);
         await mutateCache([GARAGE_DATASET_SWR_KEY, uid, datasetId], undefined, {
           revalidate: false,
         });
@@ -215,7 +215,7 @@ export default function GarageDatasetDetail({
   const backButton = (
     <Button
       component={LocaleLink}
-      href={ACCOUNT_GARAGE_TARGET}
+      href={GARAGE_TARGET}
       startIcon={<ArrowBack />}
       sx={{ mb: 2 }}
     >

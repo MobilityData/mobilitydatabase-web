@@ -25,7 +25,7 @@ import { useColorScheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import {
-  ACCOUNT_GARAGE_TARGET,
+  GARAGE_TARGET,
   navigationAccountItem,
   SIGN_IN_TARGET,
   buildNavigationItems,
@@ -328,7 +328,8 @@ export default function DrawerAppBar(): React.ReactElement {
                 })}
                 className={
                   activeTab.includes('validator') ||
-                  activeTab.includes('gtfs-feature-tracker')
+                  activeTab.includes('gtfs-feature-tracker') ||
+                  activeTab.includes(GARAGE_TARGET)
                     ? 'active short'
                     : ''
                 }
@@ -423,6 +424,29 @@ export default function DrawerAppBar(): React.ReactElement {
                             href='/gtfs-feature-tracker'
                           >
                             {tCommon('gtfsFeatureTracker')}
+                          </HeaderMenuItem>
+                        </MenuList>
+                      </Box>
+                    </>
+                  )}
+                  {isGarageEnabled && (
+                    <>
+                      <Divider
+                        orientation='vertical'
+                        flexItem
+                        sx={{ my: 2, opacity: 0.5 }}
+                      />
+                      {/* Workspace column */}
+                      <Box sx={{ minWidth: 220 }}>
+                        <Typography
+                          variant='overline'
+                          sx={headerDropdownMenuHeader}
+                        >
+                          {tCommon('workspace')}
+                        </Typography>
+                        <MenuList dense>
+                          <HeaderMenuItem component={Link} href={GARAGE_TARGET}>
+                            {tCommon('garage')}
                           </HeaderMenuItem>
                         </MenuList>
                       </Box>
@@ -544,14 +568,6 @@ export default function DrawerAppBar(): React.ReactElement {
                       href='/account/notifications'
                     >
                       Notifications
-                    </HeaderMenuItem>
-                  )}
-                  {isGarageEnabled && (
-                    <HeaderMenuItem
-                      component={Link}
-                      href={ACCOUNT_GARAGE_TARGET}
-                    >
-                      Garage
                     </HeaderMenuItem>
                   )}
                   <HeaderMenuItem

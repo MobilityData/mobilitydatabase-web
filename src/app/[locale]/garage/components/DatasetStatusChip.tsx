@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Chip } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import type { UserDataset } from '../../../../services/garage-service';
+import type { UserDataset } from '../../../services/garage-service';
 import { DATASET_STATUS_DISPLAY } from '../lib/garageDatasets';
 
 export default function DatasetStatusChip({
@@ -11,7 +11,7 @@ export default function DatasetStatusChip({
 }: {
   dataset: Pick<UserDataset, 'status' | 'progress'>;
 }): React.ReactElement {
-  const t = useTranslations('account.garage.status');
+  const t = useTranslations('garage.status');
   const { labelKey, color } = DATASET_STATUS_DISPLAY[dataset.status];
   const label =
     dataset.status === 'running' && dataset.progress != null

@@ -13,7 +13,7 @@ export default function CopyUrlButton({
   /** Accessible name, such as "Copy URL of stops.parquet". */
   label: string;
 }): React.ReactElement {
-  const t = useTranslations('account.garage.detail');
+  const t = useTranslations('garage.detail');
   const [result, setResult] = React.useState<string | null>(null);
   const resetTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 

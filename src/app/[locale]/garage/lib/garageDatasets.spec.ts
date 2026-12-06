@@ -1,4 +1,4 @@
-import type { UserDataset } from '../../../../services/garage-service';
+import type { UserDataset } from '../../../services/garage-service';
 import {
   DATASET_POLL_INTERVAL_MS,
   DATASETS_POLL_INTERVAL_MS,

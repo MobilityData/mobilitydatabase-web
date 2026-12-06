@@ -26,7 +26,7 @@ export default function DeleteDatasetDialog({
   onCancel,
   onConfirm,
 }: DeleteDatasetDialogProps): React.ReactElement {
-  const t = useTranslations('account.garage');
+  const t = useTranslations('garage');
   return (
     <Dialog
       open={open}

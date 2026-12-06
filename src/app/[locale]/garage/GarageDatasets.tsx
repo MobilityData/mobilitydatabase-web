@@ -20,25 +20,25 @@ import {
   Typography,
 } from '@mui/material';
 import { FileUploadOutlined, MoreVert } from '@mui/icons-material';
-import { Link as LocaleLink, useRouter } from '../../../../i18n/navigation';
-import { useAuthSession } from '../../../components/AuthSessionProvider';
-import { AccountSectionContainer } from '../AccountSectionContainer';
+import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
+import { useAuthSession } from '../../components/AuthSessionProvider';
+import { AccountSectionContainer } from '../account/AccountSectionContainer';
 import {
   deleteUserDataset,
   getUserDatasets,
   GARAGE_DATASET_SWR_KEY,
   GARAGE_DATASETS_SWR_KEY,
   type UserDataset,
-} from '../../../services/garage-service';
-import { displayFormattedDate, formatDateShort } from '../../../utils/date';
-import { ACCOUNT_GARAGE_TARGET } from '../../../constants/Navigation';
+} from '../../services/garage-service';
+import { displayFormattedDate, formatDateShort } from '../../utils/date';
+import { GARAGE_TARGET } from '../../constants/Navigation';
 import DatasetStatusChip from './components/DatasetStatusChip';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
 import UploadDatasetDialog from './components/UploadDatasetDialog';
 import { datasetsRefreshInterval, formatFileSize } from './lib/garageDatasets';
 
 export default function GarageDatasets(): React.ReactElement {
-  const t = useTranslations('account.garage');
+  const t = useTranslations('garage');
   const { isAuthenticated, uid } = useAuthSession();
   const router = useRouter();
   const { mutate: mutateCache } = useSWRConfig();
@@ -64,7 +64,7 @@ export default function GarageDatasets(): React.ReactElement {
   const [isDeleting, setIsDeleting] = React.useState(false);
 
   const datasetHref = (id: string): string =>
-    `${ACCOUNT_GARAGE_TARGET}/${encodeURIComponent(id)}`;
+    `${GARAGE_TARGET}/${encodeURIComponent(id)}`;
 
   const handleMenuClose = (): void => {
     setMenuAnchor(null);
@@ -103,7 +103,6 @@ export default function GarageDatasets(): React.ReactElement {
 
   return (
     <AccountSectionContainer
-      title={t('title')}
       subtitle={t('subtitle')}
       loading={isLoading}
       action={

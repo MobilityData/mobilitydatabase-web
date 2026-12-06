@@ -21,7 +21,7 @@ import {
   GarageApiError,
   uploadDatasetFile,
   type UserDataset,
-} from '../../../../services/garage-service';
+} from '../../../services/garage-service';
 import {
   type FileValidationError,
   formatFileSize,
@@ -53,7 +53,7 @@ export default function UploadDatasetDialog({
   onDatasetDiscarded,
   onUploaded,
 }: UploadDatasetDialogProps): React.ReactElement {
-  const t = useTranslations('account.garage');
+  const t = useTranslations('garage');
   const [file, setFile] = React.useState<File | null>(null);
   const [error, setError] = React.useState<
     FileValidationError | UploadErrorKey | null
