@@ -21,14 +21,17 @@ import {
   MenuOutlined,
   NotificationsOutlined,
   VpnKeyOutlined,
+  WarehouseOutlined,
 } from '@mui/icons-material';
 import { useTranslations } from 'next-intl';
 import LogoutConfirmModal from '../../components/LogoutConfirmModal';
 import { useRemoteConfig } from '../../context/RemoteConfigProvider';
 import { ProtectedPageWrapper } from '../../components/ProtectedPageWrapper';
 import { ReduxGateWrapper } from '../../components/ReduxGateWrapper';
+import { useUserFeatureFlags } from '../../hooks/useUserFeatureFlags';
+import { ACCOUNT_GARAGE_TARGET } from '../../constants/Navigation';
 
-type NavSection = 'general' | 'api-access' | 'notifications';
+type NavSection = 'general' | 'api-access' | 'notifications' | 'garage';
 
 const NAV_ITEMS: Array<{
   id: NavSection;
@@ -54,6 +57,12 @@ const NAV_ITEMS: Array<{
     icon: <NotificationsOutlined />,
     path: '/account/notifications',
   },
+  {
+    id: 'garage',
+    label: 'Garage',
+    icon: <WarehouseOutlined />,
+    path: ACCOUNT_GARAGE_TARGET,
+  },
 ];
 
 function AccountLayoutContent({
@@ -64,6 +73,9 @@ function AccountLayoutContent({
   const t = useTranslations('account');
   const tCommon = useTranslations('common');
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGarageEnabled },
+  } = useUserFeatureFlags();
   const pathname = usePathname();
   const router = useRouter();
   const theme = useTheme();
@@ -71,15 +83,19 @@ function AccountLayoutContent({
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   let activeSection: NavSection = 'general';
-  if (pathname.endsWith('/notifications')) {
+  if (pathname.includes(ACCOUNT_GARAGE_TARGET)) {
+    activeSection = 'garage';
+  } else if (pathname.endsWith('/notifications')) {
     activeSection = 'notifications';
   } else if (pathname.endsWith('/api-access')) {
     activeSection = 'api-access';
   }
 
-  const visibleItems = NAV_ITEMS.filter(
-    (item) => item.id !== 'notifications' || config.isNotificationsEnabled,
-  );
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.id === 'notifications') return config.isNotificationsEnabled;
+    if (item.id === 'garage') return isGarageEnabled;
+    return true;
+  });
 
   const activeItem = visibleItems.find((item) => item.id === activeSection);
 

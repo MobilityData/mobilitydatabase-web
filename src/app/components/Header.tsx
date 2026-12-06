@@ -25,6 +25,7 @@ import { useColorScheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import {
+  ACCOUNT_GARAGE_TARGET,
   navigationAccountItem,
   SIGN_IN_TARGET,
   buildNavigationItems,
@@ -49,6 +50,7 @@ import HeaderSearchBar from './HeaderSearchBar';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useAuthSession } from './AuthSessionProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 
 // Lazy load components not needed for initial render
 const LogoutConfirmModal = dynamic(
@@ -100,6 +102,9 @@ export default function DrawerAppBar(): React.ReactElement {
   >(buildNavigationItems(defaultRemoteConfigValues));
   const locale = useLocale();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGarageEnabled },
+  } = useUserFeatureFlags();
   const tCommon = useTranslations('common');
 
   React.useEffect(() => {
@@ -539,6 +544,14 @@ export default function DrawerAppBar(): React.ReactElement {
                       href='/account/notifications'
                     >
                       Notifications
+                    </HeaderMenuItem>
+                  )}
+                  {isGarageEnabled && (
+                    <HeaderMenuItem
+                      component={Link}
+                      href={ACCOUNT_GARAGE_TARGET}
+                    >
+                      Garage
                     </HeaderMenuItem>
                   )}
                   <HeaderMenuItem

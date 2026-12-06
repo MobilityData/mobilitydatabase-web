@@ -20,6 +20,7 @@ import {
 import { useColorScheme } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import {
+  ACCOUNT_GARAGE_TARGET,
   ACCOUNT_TARGET,
   gbfsMetricsNavItems,
   gtfsMetricsNavItems,
@@ -30,6 +31,7 @@ import { fontFamily } from '../Theme';
 import { mobileNavElementStyle } from './Header.style';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useRemoteConfig } from '../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import ThemeToggle from './ThemeToggle';
@@ -54,6 +56,9 @@ export default function DrawerContent({
 }: DrawerContentProps): React.ReactElement {
   const router = useRouter();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGarageEnabled },
+  } = useUserFeatureFlags();
   const t = useTranslations('common');
   const tFeeds = useTranslations('feeds');
   const theme = useTheme();
@@ -359,6 +364,16 @@ export default function DrawerContent({
               >
                 API Access
               </Button>
+              {isGarageEnabled && (
+                <Button
+                  variant='text'
+                  sx={mobileNavElementStyle}
+                  href={ACCOUNT_GARAGE_TARGET}
+                  onClick={onClose}
+                >
+                  Garage
+                </Button>
+              )}
             </AccordionDetails>
           </Accordion>
         ) : (

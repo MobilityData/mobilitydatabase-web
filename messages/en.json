@@ -741,6 +741,74 @@
       "willExpireIn": "Your token will expire in {timeLeftForTokenExpiration}",
       "hidden": "Your access token is hidden",
       "unavailable": "Your token is unavailable"
+    },
+    "garage": {
+      "title": "Garage",
+      "subtitle": "Upload GTFS datasets and convert them to Parquet. Anyone with the URL of a converted file can read it until the dataset expires.",
+      "uploadDataset": "Upload Dataset",
+      "loadError": "Failed to load your datasets.",
+      "empty": "No datasets yet. Upload a GTFS .zip file to convert it to Parquet.",
+      "columns": {
+        "name": "Name",
+        "status": "Status",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "expires": "Expires"
+      },
+      "status": {
+        "pendingUpload": "Waiting for upload",
+        "running": "Converting",
+        "ready": "Ready",
+        "failed": "Failed"
+      },
+      "actionsFor": "Actions for {name}",
+      "open": "Open",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "never": "Never",
+      "deleteDialog": {
+        "title": "Delete Dataset",
+        "description": "Delete {name}? Its converted files are deleted and their URLs stop working. This cannot be undone.",
+        "confirm": "Delete"
+      },
+      "deleteError": "Failed to delete the dataset",
+      "upload": {
+        "title": "Upload Dataset",
+        "description": "Choose a GTFS .zip file. It is uploaded straight to storage and converted to Parquet once the upload finishes.",
+        "dropHint": "Drag a .zip file here, or",
+        "chooseFile": "Choose File",
+        "replaceFile": "Choose Another File",
+        "uploading": "Uploading... {percent}%",
+        "creating": "Preparing upload...",
+        "upload": "Upload",
+        "errors": {
+          "notZip": "Choose a .zip file.",
+          "empty": "The file is empty.",
+          "nameTooLong": "The file name is longer than 200 characters. Rename the file and try again.",
+          "tooLarge": "The file is larger than the allowed upload size.",
+          "forbidden": "The Garage is not available for your account.",
+          "createFailed": "Failed to start the upload. Please try again.",
+          "uploadFailed": "Failed to upload the file. Please try again."
+        }
+      },
+      "detail": {
+        "back": "Back to Garage",
+        "loadError": "Failed to load the dataset.",
+        "notFound": "This dataset does not exist or has expired.",
+        "datasetId": "Dataset ID",
+        "pendingUploadHint": "Waiting for the upload to finish. If the upload was interrupted, delete this dataset and upload the file again.",
+        "runningHint": "Converting to Parquet. This page updates on its own.",
+        "failedTitle": "Conversion failed",
+        "failedFallback": "The dataset could not be converted.",
+        "filesTitle": "Files",
+        "filesSubtitle": "Public URLs of the converted files. Anyone with a URL can read the file until the dataset expires.",
+        "manifest": "Manifest",
+        "file": "File",
+        "copyUrl": "Copy URL",
+        "copied": "Copied",
+        "copyFailed": "Could not copy the URL",
+        "openUrl": "Open in a new tab"
+      }
     }
   },
   "contactUs": {

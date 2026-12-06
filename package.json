@@ -75,6 +75,8 @@
     "generate:gbfs-validator-types": "npm exec -- openapi-typescript ./external_types/GbfsValidator.yaml -o src/app/services/feeds/gbfs-validator-types.ts && eslint src/app/services/feeds/gbfs-validator-types.ts --fix",
     "generate:user-api-types:output": "npm exec -- openapi-typescript ./external_types/UserServiceAPI.yaml -o $npm_config_output_file && eslint $npm_config_output_file --fix",
     "generate:user-api-types": "npm exec -- openapi-typescript ./external_types/UserServiceAPI.yaml -o src/app/services/user-service-api-types.ts && eslint src/app/services/user-service-api-types.ts --fix",
+    "generate:garage-api-types:output": "npm exec -- openapi-typescript ./external_types/GarageAPI.yaml -o $npm_config_output_file && eslint $npm_config_output_file --fix",
+    "generate:garage-api-types": "npm exec -- openapi-typescript ./external_types/GarageAPI.yaml -o src/app/services/garage-api-types.ts && eslint src/app/services/garage-api-types.ts --fix",
     "new-worktree": "bash scripts/new-worktree.sh",
     "remove-worktree": "bash scripts/remove-worktree.sh"
   },

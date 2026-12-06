@@ -1,0 +1,259 @@
+'use client';
+
+import * as React from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  LinearProgress,
+  Typography,
+} from '@mui/material';
+import { UploadFileOutlined } from '@mui/icons-material';
+import { useTranslations } from 'next-intl';
+import {
+  createUserDatasetUpload,
+  deleteUserDataset,
+  GarageApiError,
+  uploadDatasetFile,
+  type UserDataset,
+} from '../../../../services/garage-service';
+import {
+  type FileValidationError,
+  formatFileSize,
+  type UploadErrorKey,
+  uploadErrorKey,
+  validateDatasetFile,
+} from '../lib/garageDatasets';
+
+type Stage = 'idle' | 'creating' | 'uploading';
+
+interface UploadDatasetDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** The dataset was created and its file is being uploaded. */
+  onDatasetCreated: (dataset: UserDataset) => void;
+  /** A created dataset was deleted because its file never got uploaded. */
+  onDatasetDiscarded: () => void;
+  /** The file was uploaded; the dataset's conversion starts on its own. */
+  onUploaded: (datasetId: string) => void;
+}
+
+const statusOf = (error: unknown): number | undefined =>
+  error instanceof GarageApiError ? error.status : undefined;
+
+export default function UploadDatasetDialog({
+  open,
+  onClose,
+  onDatasetCreated,
+  onDatasetDiscarded,
+  onUploaded,
+}: UploadDatasetDialogProps): React.ReactElement {
+  const t = useTranslations('account.garage');
+  const [file, setFile] = React.useState<File | null>(null);
+  const [error, setError] = React.useState<
+    FileValidationError | UploadErrorKey | null
+  >(null);
+  const [stage, setStage] = React.useState<Stage>('idle');
+  const [percent, setPercent] = React.useState(0);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const abortController = React.useRef<AbortController | null>(null);
+  const isBusy = stage !== 'idle';
+
+  const reset = (): void => {
+    setFile(null);
+    setError(null);
+    setStage('idle');
+    setPercent(0);
+    setIsDragging(false);
+    abortController.current = null;
+  };
+
+  const selectFile = (selected: File | undefined): void => {
+    if (selected === undefined || isBusy) {
+      return;
+    }
+    setFile(selected);
+    setError(validateDatasetFile(selected));
+  };
+
+  const discardDataset = (datasetId: string): void => {
+    deleteUserDataset(datasetId)
+      .then(onDatasetDiscarded)
+      .catch(onDatasetDiscarded);
+  };
+
+  const handleUpload = async (): Promise<void> => {
+    if (file === null || validateDatasetFile(file) !== null) {
+      return;
+    }
+    const controller = new AbortController();
+    abortController.current = controller;
+    setError(null);
+    setStage('creating');
+
+    let created;
+    try {
+      created = await createUserDatasetUpload(file.name, file.size);
+    } catch (createError) {
+      if (!controller.signal.aborted) {
+        setError(uploadErrorKey(statusOf(createError), 'create'));
+        setStage('idle');
+      }
+      return;
+    }
+    if (controller.signal.aborted) {
+      discardDataset(created.dataset.id);
+      return;
+    }
+    onDatasetCreated(created.dataset);
+
+    setPercent(0);
+    setStage('uploading');
+    try {
+      await uploadDatasetFile(
+        created.upload,
+        file,
+        setPercent,
+        controller.signal,
+      );
+    } catch (uploadError) {
+      // A dataset without its file never converts, so don't leave it behind.
+      discardDataset(created.dataset.id);
+      if (!controller.signal.aborted) {
+        setError(uploadErrorKey(statusOf(uploadError), 'upload'));
+        setStage('idle');
+      }
+      return;
+    }
+    reset();
+    onUploaded(created.dataset.id);
+  };
+
+  const handleCancel = (): void => {
+    abortController.current?.abort();
+    reset();
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!isBusy) handleCancel();
+      }}
+      fullWidth
+      maxWidth='sm'
+    >
+      <DialogTitle color='primary' sx={{ fontWeight: 'bold' }}>
+        {t('upload.title')}
+      </DialogTitle>
+      <DialogContent dividers>
+        <DialogContentText color='inherit' sx={{ mb: 2 }}>
+          {t('upload.description')}
+        </DialogContentText>
+        <Box
+          data-testid='garageUploadDropZone'
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!isBusy) setIsDragging(true);
+          }}
+          onDragLeave={() => {
+            setIsDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setIsDragging(false);
+            selectFile(event.dataTransfer.files[0]);
+          }}
+          sx={(theme) => ({
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 1,
+            p: 3,
+            textAlign: 'center',
+            borderRadius: 1,
+            border: `1px dashed ${
+              isDragging
+                ? theme.vars.palette.primary.main
+                : theme.vars.palette.divider
+            }`,
+            backgroundColor: isDragging
+              ? theme.vars.palette.action.hover
+              : theme.vars.palette.background.default,
+            transition: 'border-color 0.2s, background-color 0.2s',
+          })}
+        >
+          <UploadFileOutlined color='primary' sx={{ fontSize: 40 }} />
+          {file !== null ? (
+            <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
+              <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+                {file.name}
+              </Typography>
+              <Typography variant='body2' color='text.secondary'>
+                {formatFileSize(file.size)}
+              </Typography>
+            </Box>
+          ) : (
+            <Typography color='text.secondary'>
+              {t('upload.dropHint')}
+            </Typography>
+          )}
+          <Button variant='outlined' component='label' disabled={isBusy}>
+            {file !== null ? t('upload.replaceFile') : t('upload.chooseFile')}
+            <input
+              hidden
+              type='file'
+              accept='.zip,application/zip'
+              data-testid='garageUploadInput'
+              onChange={(event) => {
+                selectFile(event.target.files?.[0]);
+                // Allows choosing the same file again after an error.
+                event.target.value = '';
+              }}
+            />
+          </Button>
+        </Box>
+        {error !== null && (
+          <Alert severity='error' sx={{ mt: 2 }}>
+            {t(`upload.errors.${error}`)}
+          </Alert>
+        )}
+        {isBusy && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant='body2' sx={{ mb: 1 }}>
+              {stage === 'creating'
+                ? t('upload.creating')
+                : t('upload.uploading', { percent })}
+            </Typography>
+            <LinearProgress
+              variant={stage === 'creating' ? 'indeterminate' : 'determinate'}
+              value={percent}
+            />
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={handleCancel} color='inherit' variant='outlined'>
+          {t('cancel')}
+        </Button>
+        <Button
+          onClick={handleUpload}
+          color='primary'
+          variant='contained'
+          disabled={
+            file === null || validateDatasetFile(file) !== null || isBusy
+          }
+          data-testid='garageUploadSubmit'
+        >
+          {t('upload.upload')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
