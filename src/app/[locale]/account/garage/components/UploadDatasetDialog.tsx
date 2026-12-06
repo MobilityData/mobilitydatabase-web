@@ -62,7 +62,17 @@ export default function UploadDatasetDialog({
   const [percent, setPercent] = React.useState(0);
   const [isDragging, setIsDragging] = React.useState(false);
   const abortController = React.useRef<AbortController | null>(null);
+  const fileInput = React.useRef<HTMLInputElement>(null);
   const isBusy = stage !== 'idle';
+
+  // Leaving the page mid-upload cancels it, rather than letting it finish
+  // later and navigate from wherever the user went.
+  React.useEffect(
+    () => () => {
+      abortController.current?.abort();
+    },
+    [],
+  );
 
   const reset = (): void => {
     setFile(null);
@@ -128,6 +138,9 @@ export default function UploadDatasetDialog({
         setError(uploadErrorKey(statusOf(uploadError), 'upload'));
         setStage('idle');
       }
+      return;
+    }
+    if (controller.signal.aborted) {
       return;
     }
     reset();
@@ -204,20 +217,27 @@ export default function UploadDatasetDialog({
               {t('upload.dropHint')}
             </Typography>
           )}
-          <Button variant='outlined' component='label' disabled={isBusy}>
+          <Button
+            variant='outlined'
+            disabled={isBusy}
+            onClick={() => {
+              fileInput.current?.click();
+            }}
+          >
             {file !== null ? t('upload.replaceFile') : t('upload.chooseFile')}
-            <input
-              hidden
-              type='file'
-              accept='.zip,application/zip'
-              data-testid='garageUploadInput'
-              onChange={(event) => {
-                selectFile(event.target.files?.[0]);
-                // Allows choosing the same file again after an error.
-                event.target.value = '';
-              }}
-            />
           </Button>
+          <input
+            ref={fileInput}
+            hidden
+            type='file'
+            accept='.zip,application/zip'
+            data-testid='garageUploadInput'
+            onChange={(event) => {
+              selectFile(event.target.files?.[0]);
+              // Allows choosing the same file again after an error.
+              event.target.value = '';
+            }}
+          />
         </Box>
         {error !== null && (
           <Alert severity='error' sx={{ mt: 2 }}>
@@ -226,12 +246,18 @@ export default function UploadDatasetDialog({
         )}
         {isBusy && (
           <Box sx={{ mt: 2 }}>
-            <Typography variant='body2' sx={{ mb: 1 }}>
+            <Typography
+              id='garage-upload-progress'
+              variant='body2'
+              aria-live='polite'
+              sx={{ mb: 1 }}
+            >
               {stage === 'creating'
                 ? t('upload.creating')
                 : t('upload.uploading', { percent })}
             </Typography>
             <LinearProgress
+              aria-labelledby='garage-upload-progress'
               variant={stage === 'creating' ? 'indeterminate' : 'determinate'}
               value={percent}
             />

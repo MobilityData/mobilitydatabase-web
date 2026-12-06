@@ -15,12 +15,12 @@ export type UploadUserDatasetResponse =
   components['schemas']['UploadUserDatasetResponse'];
 
 /**
- * Shared SWR cache key for the current user's Garage datasets, so the list and
- * the actions that change it stay in sync.
+ * SWR cache key prefix for the current user's Garage datasets, followed by the
+ * user's uid so another user signing in on the same tab never sees them.
  */
 export const GARAGE_DATASETS_SWR_KEY = 'garage-datasets';
 
-/** SWR cache key prefix for a single Garage dataset, followed by its ID. */
+/** SWR cache key prefix for a single Garage dataset, followed by the uid and the dataset ID. */
 export const GARAGE_DATASET_SWR_KEY = 'garage-dataset';
 
 /** A failed Garage API call, with the HTTP status the API answered. */
@@ -151,6 +151,10 @@ export const uploadDatasetFile = async (
   signal?: AbortSignal,
 ): Promise<void> => {
   await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(new DOMException('Upload cancelled', 'AbortError'));
+      return;
+    }
     const request = new XMLHttpRequest();
     request.open(upload.method, upload.signed_url);
     Object.entries(upload.headers).forEach(([name, value]) => {
@@ -178,9 +182,13 @@ export const uploadDatasetFile = async (
     request.onabort = () => {
       reject(new DOMException('Upload cancelled', 'AbortError'));
     };
-    signal?.addEventListener('abort', () => {
-      request.abort();
-    });
+    signal?.addEventListener(
+      'abort',
+      () => {
+        request.abort();
+      },
+      { once: true },
+    );
     request.send(file);
   });
 };

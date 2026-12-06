@@ -6,6 +6,7 @@ import {
   datasetsRefreshInterval,
   formatFileSize,
   isDatasetInProgress,
+  UPLOAD_WINDOW_MS,
   uploadErrorKey,
   validateDatasetFile,
 } from './garageDatasets';
@@ -19,14 +20,33 @@ const dataset = (status: UserDataset['status']): UserDataset => ({
 });
 
 describe('isDatasetInProgress', () => {
-  it('is true while waiting for the upload or converting', () => {
-    expect(isDatasetInProgress('pending_upload')).toBe(true);
-    expect(isDatasetInProgress('running')).toBe(true);
+  const created = new Date('2026-12-01T10:00:00Z').getTime();
+
+  it('is true while converting', () => {
+    expect(isDatasetInProgress(dataset('running'), created)).toBe(true);
+  });
+
+  it('is true while the upload can still arrive', () => {
+    expect(
+      isDatasetInProgress(
+        dataset('pending_upload'),
+        created + UPLOAD_WINDOW_MS - 1,
+      ),
+    ).toBe(true);
+  });
+
+  it('is false for an upload whose URL has expired', () => {
+    expect(
+      isDatasetInProgress(
+        dataset('pending_upload'),
+        created + UPLOAD_WINDOW_MS,
+      ),
+    ).toBe(false);
   });
 
   it('is false once the dataset settles', () => {
-    expect(isDatasetInProgress('ready')).toBe(false);
-    expect(isDatasetInProgress('failed')).toBe(false);
+    expect(isDatasetInProgress(dataset('ready'), created)).toBe(false);
+    expect(isDatasetInProgress(dataset('failed'), created)).toBe(false);
   });
 });
 
@@ -47,7 +67,7 @@ describe('datasetRefreshInterval', () => {
 describe('datasetsRefreshInterval', () => {
   it('polls while any dataset is in progress', () => {
     expect(
-      datasetsRefreshInterval([dataset('ready'), dataset('pending_upload')]),
+      datasetsRefreshInterval([dataset('ready'), dataset('running')]),
     ).toBe(DATASETS_POLL_INTERVAL_MS);
   });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 import {
   Alert,
@@ -26,6 +26,7 @@ import { AccountSectionContainer } from '../AccountSectionContainer';
 import {
   deleteUserDataset,
   getUserDatasets,
+  GARAGE_DATASET_SWR_KEY,
   GARAGE_DATASETS_SWR_KEY,
   type UserDataset,
 } from '../../../services/garage-service';
@@ -38,8 +39,9 @@ import { datasetsRefreshInterval, formatFileSize } from './lib/garageDatasets';
 
 export default function GarageDatasets(): React.ReactElement {
   const t = useTranslations('account.garage');
-  const { isAuthenticated } = useAuthSession();
+  const { isAuthenticated, uid } = useAuthSession();
   const router = useRouter();
+  const { mutate: mutateCache } = useSWRConfig();
 
   const {
     data: datasets,
@@ -47,7 +49,7 @@ export default function GarageDatasets(): React.ReactElement {
     isLoading,
     mutate,
   } = useSWR<UserDataset[]>(
-    isAuthenticated ? GARAGE_DATASETS_SWR_KEY : null,
+    isAuthenticated && uid != null ? [GARAGE_DATASETS_SWR_KEY, uid] : null,
     getUserDatasets,
     { refreshInterval: datasetsRefreshInterval },
   );
@@ -85,8 +87,11 @@ export default function GarageDatasets(): React.ReactElement {
         revalidate: false,
       },
     )
-      .then(() => {
+      .then(async () => {
         setDeleteOpen(false);
+        await mutateCache([GARAGE_DATASET_SWR_KEY, uid, id], undefined, {
+          revalidate: false,
+        });
       })
       .catch(() => {
         setActionError(t('deleteError'));
@@ -161,9 +166,7 @@ export default function GarageDatasets(): React.ReactElement {
               <TableCell sx={{ width: 130 }}>
                 <Typography fontWeight={600}>{t('columns.expires')}</Typography>
               </TableCell>
-              <TableCell sx={{ width: 56 }}>
-                <Typography fontWeight={600}></Typography>
-              </TableCell>
+              <TableCell sx={{ width: 56 }} aria-label={t('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>

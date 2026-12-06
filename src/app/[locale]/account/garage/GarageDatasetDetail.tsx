@@ -139,6 +139,7 @@ function DatasetProgress({
             )}
           </Box>
           <LinearProgress
+            aria-label={t('progress')}
             variant={dataset.progress != null ? 'determinate' : 'indeterminate'}
             value={dataset.progress ?? 0}
           />
@@ -167,7 +168,7 @@ export default function GarageDatasetDetail({
   datasetId: string;
 }): React.ReactElement {
   const t = useTranslations('account.garage');
-  const { isAuthenticated } = useAuthSession();
+  const { isAuthenticated, uid } = useAuthSession();
   const router = useRouter();
   const { mutate: mutateCache } = useSWRConfig();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -179,9 +180,16 @@ export default function GarageDatasetDetail({
     error: loadError,
     isLoading,
   } = useSWR(
-    isAuthenticated ? [GARAGE_DATASET_SWR_KEY, datasetId] : null,
-    async ([, id]: [string, string]) => await getUserDataset(id),
-    { refreshInterval: datasetRefreshInterval },
+    isAuthenticated && uid != null
+      ? [GARAGE_DATASET_SWR_KEY, uid, datasetId]
+      : null,
+    async ([, , id]: [string, string, string]) => await getUserDataset(id),
+    {
+      // A dataset being deleted is about to be gone: polling it would flash
+      // "not found" before the page navigates away.
+      refreshInterval: (current) =>
+        isDeleting ? 0 : datasetRefreshInterval(current),
+    },
   );
 
   const handleDelete = (): void => {
@@ -189,11 +197,14 @@ export default function GarageDatasetDetail({
     deleteUserDataset(datasetId)
       .then(async () => {
         await mutateCache<UserDataset[]>(
-          GARAGE_DATASETS_SWR_KEY,
+          [GARAGE_DATASETS_SWR_KEY, uid],
           (current) => current?.filter((item) => item.id !== datasetId),
           { revalidate: false },
         );
         router.push(ACCOUNT_GARAGE_TARGET);
+        await mutateCache([GARAGE_DATASET_SWR_KEY, uid, datasetId], undefined, {
+          revalidate: false,
+        });
       })
       .catch(() => {
         setIsDeleting(false);
@@ -316,9 +327,7 @@ export default function GarageDatasetDetail({
                   <TableCell>
                     <Typography fontWeight={600}>{t('detail.file')}</Typography>
                   </TableCell>
-                  <TableCell sx={{ width: 112 }}>
-                    <Typography fontWeight={600}></Typography>
-                  </TableCell>
+                  <TableCell sx={{ width: 112 }} aria-label={t('actions')} />
                 </TableRow>
               </TableHead>
               <TableBody>

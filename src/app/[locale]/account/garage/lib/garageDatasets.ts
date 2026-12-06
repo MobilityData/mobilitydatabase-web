@@ -25,16 +25,31 @@ export const DATASET_STATUS_DISPLAY: Record<
   failed: { labelKey: 'failed', color: 'error' },
 };
 
-/** Whether the dataset can still change on its own: waiting for its upload or being converted. */
-export function isDatasetInProgress(status: UserDatasetStatus): boolean {
-  return status === 'pending_upload' || status === 'running';
+/**
+ * How long a dataset can wait for its upload: the signed upload URL expires
+ * after 15 minutes, and a dataset still waiting after that never moves on.
+ */
+export const UPLOAD_WINDOW_MS = 15 * 60 * 1000;
+
+/** Whether the dataset can still change on its own: being converted, or waiting for an upload that can still arrive. */
+export function isDatasetInProgress(
+  dataset: Pick<UserDataset, 'status' | 'created_at'>,
+  now: number = Date.now(),
+): boolean {
+  if (dataset.status === 'running') {
+    return true;
+  }
+  return (
+    dataset.status === 'pending_upload' &&
+    now - new Date(dataset.created_at).getTime() < UPLOAD_WINDOW_MS
+  );
 }
 
 /** SWR refresh interval for one dataset: poll until it settles. */
 export function datasetRefreshInterval(
   dataset: UserDataset | null | undefined,
 ): number {
-  return dataset != null && isDatasetInProgress(dataset.status)
+  return dataset != null && isDatasetInProgress(dataset)
     ? DATASET_POLL_INTERVAL_MS
     : 0;
 }
@@ -43,8 +58,7 @@ export function datasetRefreshInterval(
 export function datasetsRefreshInterval(
   datasets: UserDataset[] | undefined,
 ): number {
-  return datasets?.some((dataset) => isDatasetInProgress(dataset.status)) ===
-    true
+  return datasets?.some((dataset) => isDatasetInProgress(dataset)) === true
     ? DATASETS_POLL_INTERVAL_MS
     : 0;
 }
