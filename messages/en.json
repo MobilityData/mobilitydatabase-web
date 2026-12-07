@@ -782,7 +782,7 @@
       "dropHint": "Drag a .zip file here, or",
       "chooseFile": "Choose File",
       "replaceFile": "Choose Another File",
-      "uploading": "Uploading... {percent}%",
+      "uploading": "Uploading {done} of {total}",
       "creating": "Preparing upload...",
       "upload": "Upload",
       "errors": {

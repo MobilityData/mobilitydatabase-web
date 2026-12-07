@@ -151,6 +151,26 @@ describe('userDatasetState', () => {
     });
   });
 
+  it('reports which table it is converting, as a catalog conversion does', () => {
+    expect(
+      userDatasetState(
+        { ...base, phase: 'convert', done: 3, total: 12, detail: 'stop_times' },
+        messages,
+        openSource,
+        now,
+      ),
+    ).toEqual({
+      state: 'preparing',
+      progress: {
+        phase: 'convert',
+        done: 3,
+        total: 12,
+        detail: 'stop_times',
+        running: true,
+      },
+    });
+  });
+
   it('waits for an upload that can still arrive', () => {
     expect(
       userDatasetState(

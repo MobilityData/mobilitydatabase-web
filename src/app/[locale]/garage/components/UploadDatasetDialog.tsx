@@ -254,7 +254,12 @@ export default function UploadDatasetDialog({
             >
               {stage === 'creating'
                 ? t('upload.creating')
-                : t('upload.uploading', { percent })}
+                : t('upload.uploading', {
+                    done: formatFileSize(
+                      Math.round(((file?.size ?? 0) * percent) / 100),
+                    ),
+                    total: formatFileSize(file?.size ?? 0),
+                  })}
             </Typography>
             <LinearProgress
               aria-labelledby='garage-upload-progress'

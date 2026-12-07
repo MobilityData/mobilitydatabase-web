@@ -16,6 +16,33 @@ const LOAD_PHASES: ReadonlyArray<LoadProgress['phase']> = [
   'done',
 ];
 
+interface ConversionStep {
+  phase?: string | null;
+  done?: number | null;
+  total?: number | null;
+  detail?: string | null;
+}
+
+/**
+ * A conversion in progress, in the viewer's own load phrasing. Catalog and
+ * uploaded datasets report the same steps, so both read the same way.
+ */
+function preparing(step: ConversionStep): DatasetState {
+  const phase = LOAD_PHASES.find((known) => known === step.phase);
+  return phase === undefined
+    ? { state: 'preparing' }
+    : {
+        state: 'preparing',
+        progress: {
+          phase,
+          done: step.done ?? 0,
+          total: step.total ?? 0,
+          detail: step.detail ?? '',
+          running: true,
+        },
+      };
+}
+
 /**
  * The viewer's state for a catalog dataset's conversion. `parquet` is null
  * when the dataset does not exist; `openSource` reads a ready dataset.
@@ -37,21 +64,8 @@ export function catalogDatasetState(
         : { state: 'absent' };
     case 'failed':
       return { state: 'failed', message: parquet.message ?? '' };
-    case 'preparing': {
-      const phase = LOAD_PHASES.find((known) => known === parquet.phase);
-      return phase === undefined
-        ? { state: 'preparing' }
-        : {
-            state: 'preparing',
-            progress: {
-              phase,
-              done: parquet.done ?? 0,
-              total: parquet.total ?? 0,
-              detail: parquet.detail ?? '',
-              running: true,
-            },
-          };
-    }
+    case 'preparing':
+      return preparing(parquet);
     default:
       return { state: 'absent' };
   }
@@ -88,15 +102,8 @@ export function userDatasetState(
         : { state: 'failed', message: messages.failed };
     case 'failed':
       return { state: 'failed', message: dataset.error ?? messages.failed };
-    case 'running': {
-      const phase = LOAD_PHASES.find((known) => known === dataset.phase);
-      return phase === undefined
-        ? { state: 'preparing' }
-        : {
-            state: 'preparing',
-            progress: { phase, done: 0, total: 0, detail: '', running: true },
-          };
-    }
+    case 'running':
+      return preparing(dataset);
     default:
       return isDatasetInProgress(dataset, now)
         ? { state: 'preparing' }

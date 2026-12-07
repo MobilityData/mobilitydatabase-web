@@ -135,9 +135,9 @@ export interface components {
       filename: string;
       status: components['schemas']['UserDatasetStatus'];
       /**
-       * @description What the dataset's processing is doing, as text for display, such as `converting(stops.txt)`.
-       *     Set while the status is `running`. Do not parse it or rely on specific values: they may change.
-       * @example converting(stops.txt)
+       * @description The step the conversion is in: `start`, `download`, `extract`, `convert`, `upload` or `summarise`.
+       *     Set while the status is `running`, once known.
+       * @example convert
        */
       phase?: string | null;
       /**
@@ -145,6 +145,15 @@ export interface components {
        * @example 40
        */
       progress?: number | null;
+      /** @description Units of the current step finished, out of `total`. */
+      done?: number | null;
+      /** @description Units in the current step, or 0 when the step does not count them. */
+      total?: number | null;
+      /**
+       * @description What the current step is working on, such as the table being converted.
+       * @example stop_times
+       */
+      detail?: string | null;
       /** @description Why the dataset failed. Set when the status is `failed`. */
       error?: string | null;
       /**

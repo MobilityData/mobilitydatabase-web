@@ -782,7 +782,7 @@
       "dropHint": "Déposez un fichier .zip ici, ou",
       "chooseFile": "Choisir un fichier",
       "replaceFile": "Choisir un autre fichier",
-      "uploading": "Téléversement... {percent} %",
+      "uploading": "Téléversement de {done} sur {total}",
       "creating": "Préparation du téléversement...",
       "upload": "Téléverser",
       "errors": {
