@@ -1,13 +1,13 @@
 import { type ReactElement } from 'react';
-import GarageDatasetDetail from '../GarageDatasetDetail';
+import GarageDatasetPage from '../GarageDatasetPage';
 
 interface PageProps {
   params: Promise<{ datasetId: string }>;
 }
 
-export default async function GarageDatasetPage({
+export default async function GarageDatasetRoute({
   params,
 }: PageProps): Promise<ReactElement> {
   const { datasetId } = await params;
-  return <GarageDatasetDetail datasetId={datasetId} />;
+  return <GarageDatasetPage datasetId={datasetId} />;
 }

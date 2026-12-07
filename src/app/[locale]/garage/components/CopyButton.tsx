@@ -5,15 +5,15 @@ import { IconButton, Tooltip } from '@mui/material';
 import { ContentCopyOutlined } from '@mui/icons-material';
 import { useTranslations } from 'next-intl';
 
-export default function CopyUrlButton({
-  url,
+export default function CopyButton({
+  value,
   label,
 }: {
-  url: string;
-  /** Accessible name, such as "Copy URL of stops.parquet". */
+  value: string;
+  /** Accessible name and tooltip, such as "Copy dataset ID". */
   label: string;
 }): React.ReactElement {
-  const t = useTranslations('garage.detail');
+  const t = useTranslations('garage.info');
   const [result, setResult] = React.useState<string | null>(null);
   const resetTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -21,7 +21,7 @@ export default function CopyUrlButton({
 
   const handleCopy = (): void => {
     navigator.clipboard
-      .writeText(url)
+      .writeText(value)
       .then(() => {
         setResult(t('copied'));
       })
@@ -37,8 +37,13 @@ export default function CopyUrlButton({
   };
 
   return (
-    <Tooltip title={result ?? t('copyUrl')}>
-      <IconButton color='primary' aria-label={label} onClick={handleCopy}>
+    <Tooltip title={result ?? label}>
+      <IconButton
+        color='primary'
+        size='small'
+        aria-label={label}
+        onClick={handleCopy}
+      >
         <ContentCopyOutlined fontSize='small' />
       </IconButton>
     </Tooltip>

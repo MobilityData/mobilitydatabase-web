@@ -6,10 +6,9 @@ import { useTranslations } from 'next-intl';
 import {
   Alert,
   Button,
+  Box,
   IconButton,
   Link,
-  Menu,
-  MenuItem,
   Snackbar,
   Table,
   TableBody,
@@ -17,9 +16,10 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material';
-import { FileUploadOutlined, MoreVert } from '@mui/icons-material';
+import { DeleteOutlined, FileUploadOutlined } from '@mui/icons-material';
 import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
 import { useAuthSession } from '../../components/AuthSessionProvider';
 import { AccountSectionContainer } from '../account/AccountSectionContainer';
@@ -30,12 +30,13 @@ import {
   GARAGE_DATASETS_SWR_KEY,
   type UserDataset,
 } from '../../services/garage-service';
-import { displayFormattedDate, formatDateShort } from '../../utils/date';
+import { formatDateShort } from '../../utils/date';
 import { GARAGE_TARGET } from '../../constants/Navigation';
+import DatasetInfoButton from './components/DatasetInfoButton';
 import DatasetStatusChip from './components/DatasetStatusChip';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
 import UploadDatasetDialog from './components/UploadDatasetDialog';
-import { datasetsRefreshInterval, formatFileSize } from './lib/garageDatasets';
+import { datasetsRefreshInterval } from './lib/garageDatasets';
 
 export default function GarageDatasets(): React.ReactElement {
   const t = useTranslations('garage');
@@ -56,19 +57,14 @@ export default function GarageDatasets(): React.ReactElement {
 
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
-  const [menuAnchor, setMenuAnchor] = React.useState<HTMLElement | null>(null);
-  // Kept after the menu and dialog close so their text doesn't change while
-  // they fade out.
+  // Kept after the dialog closes so its text doesn't change while it fades
+  // out.
   const [selected, setSelected] = React.useState<UserDataset | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
 
   const datasetHref = (id: string): string =>
     `${GARAGE_TARGET}/${encodeURIComponent(id)}`;
-
-  const handleMenuClose = (): void => {
-    setMenuAnchor(null);
-  };
 
   const handleDelete = (): void => {
     if (selected === null) {
@@ -154,57 +150,75 @@ export default function GarageDatasets(): React.ReactElement {
               <TableCell sx={{ width: 170 }}>
                 <Typography fontWeight={600}>{t('columns.status')}</Typography>
               </TableCell>
-              <TableCell sx={{ width: 100 }}>
-                <Typography fontWeight={600}>{t('columns.size')}</Typography>
-              </TableCell>
-              <TableCell sx={{ width: 190 }}>
-                <Typography fontWeight={600}>
-                  {t('columns.uploaded')}
-                </Typography>
-              </TableCell>
               <TableCell sx={{ width: 130 }}>
                 <Typography fontWeight={600}>{t('columns.expires')}</Typography>
               </TableCell>
-              <TableCell sx={{ width: 56 }} aria-label={t('actions')} />
+              <TableCell sx={{ width: 96 }} aria-label={t('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>
             {(datasets ?? []).map((dataset) => (
-              <TableRow key={dataset.id} hover data-testid='garageDatasetRow'>
+              <TableRow
+                key={dataset.id}
+                hover
+                // The name is the row's link for keyboard and screen reader
+                // users; the rest of the row is a larger target for a pointer.
+                onClick={() => {
+                  router.push(datasetHref(dataset.id));
+                }}
+                sx={{ cursor: 'pointer' }}
+                data-testid='garageDatasetRow'
+              >
                 <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                  <Link component={LocaleLink} href={datasetHref(dataset.id)}>
+                  <Link
+                    component={LocaleLink}
+                    href={datasetHref(dataset.id)}
+                    onClick={(event: React.MouseEvent) => {
+                      event.stopPropagation();
+                    }}
+                  >
                     {dataset.filename}
                   </Link>
                 </TableCell>
                 <TableCell>
                   <DatasetStatusChip dataset={dataset} />
                 </TableCell>
-                <TableCell>{formatFileSize(dataset.size_bytes)}</TableCell>
-                <TableCell>
-                  {displayFormattedDate(dataset.created_at)}
-                </TableCell>
                 <TableCell>
                   {dataset.expires_at != null
                     ? formatDateShort(dataset.expires_at)
                     : t('never')}
                 </TableCell>
-                <TableCell sx={{ textAlign: 'right' }}>
-                  <IconButton
-                    size='small'
-                    aria-label={t('actionsFor', { name: dataset.filename })}
-                    onClick={(event) => {
-                      setMenuAnchor(event.currentTarget);
-                      setSelected(dataset);
+                <TableCell>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'flex-end',
+                      gap: 0.5,
                     }}
                   >
-                    <MoreVert fontSize='small' />
-                  </IconButton>
+                    <DatasetInfoButton dataset={dataset} />
+                    <Tooltip title={t('delete')}>
+                      <IconButton
+                        color='error'
+                        size='small'
+                        aria-label={t('deleteFor', { name: dataset.filename })}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelected(dataset);
+                          setDeleteOpen(true);
+                        }}
+                        data-testid='garageRowDeleteButton'
+                      >
+                        <DeleteOutlined fontSize='small' />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
                 </TableCell>
               </TableRow>
             ))}
             {datasets?.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} align='center'>
+                <TableCell colSpan={4} align='center'>
                   <Typography color='text.secondary' sx={{ py: 4 }}>
                     {t('empty')}
                   </Typography>
@@ -214,34 +228,6 @@ export default function GarageDatasets(): React.ReactElement {
           </TableBody>
         </Table>
       </TableContainer>
-
-      <Menu
-        anchorEl={menuAnchor}
-        open={menuAnchor !== null}
-        onClose={handleMenuClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
-        <MenuItem
-          onClick={() => {
-            handleMenuClose();
-            if (selected !== null) {
-              router.push(datasetHref(selected.id));
-            }
-          }}
-        >
-          {t('open')}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            handleMenuClose();
-            setDeleteOpen(true);
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          {t('delete')}
-        </MenuItem>
-      </Menu>
 
       <DeleteDatasetDialog
         open={deleteOpen}

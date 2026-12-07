@@ -7,8 +7,8 @@ import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { Link as LocaleLink } from '../../../i18n/navigation';
 
-const GarageCatalogViewer = dynamic(
-  async () => await import('./components/GarageCatalogViewer'),
+const GarageDatasetViewer = dynamic(
+  async () => await import('./components/GarageDatasetViewer'),
   {
     ssr: false,
     loading: () => <Skeleton variant='rounded' height='75vh' />,
@@ -32,7 +32,7 @@ export default function GarageCatalogBrowser({
         startIcon={<ArrowBack />}
         sx={{ mb: 2 }}
       >
-        {t('catalog.back')}
+        {t('viewer.backToFeed')}
       </Button>
       <Typography
         variant='sectionTitle'
@@ -42,7 +42,11 @@ export default function GarageCatalogBrowser({
       >
         {datasetId}
       </Typography>
-      <GarageCatalogViewer datasetId={datasetId} />
+      <GarageDatasetViewer
+        kind='catalog'
+        datasetId={datasetId}
+        description={datasetId}
+      />
     </Box>
   );
 }

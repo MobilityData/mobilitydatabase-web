@@ -748,10 +748,10 @@
   },
   "garage": {
     "title": "Garage",
-    "subtitle": "Téléversez des jeux de données GTFS et convertissez-les en Parquet. Toute personne ayant l'URL d'un fichier converti peut le lire jusqu'à l'expiration du jeu de données.",
+    "subtitle": "Téléversez un jeu de données GTFS pour le parcourir. Les fichiers convertis sont lisibles par toute personne disposant de leur URL jusqu'à l'expiration du jeu de données.",
     "uploadDataset": "Téléverser un jeu de données",
     "loadError": "Impossible de charger vos jeux de données.",
-    "empty": "Aucun jeu de données. Téléversez un fichier GTFS .zip pour le convertir en Parquet.",
+    "empty": "Aucun jeu de données pour l'instant. Téléversez un fichier GTFS .zip pour le parcourir.",
     "columns": {
       "name": "Nom",
       "status": "Statut",
@@ -765,10 +765,9 @@
       "ready": "Prêt",
       "failed": "Échec"
     },
-    "actionsFor": "Actions pour {name}",
     "actions": "Actions",
-    "open": "Ouvrir",
     "delete": "Supprimer",
+    "deleteFor": "Supprimer {name}",
     "cancel": "Annuler",
     "never": "Jamais",
     "deleteDialog": {
@@ -796,33 +795,21 @@
         "uploadFailed": "Impossible de téléverser le fichier. Veuillez réessayer."
       }
     },
-    "detail": {
-      "back": "Retour au Garage",
-      "loadError": "Impossible de charger le jeu de données.",
-      "notFound": "Ce jeu de données n'existe pas ou a expiré.",
+    "info": {
+      "title": "Détails du jeu de données",
+      "for": "Détails de {name}",
       "datasetId": "ID du jeu de données",
-      "pendingUploadHint": "En attente de la fin du téléversement. Si le téléversement a été interrompu, supprimez ce jeu de données et téléversez le fichier à nouveau.",
-      "runningHint": "Conversion en Parquet. Cette page se met à jour automatiquement.",
-      "failedTitle": "La conversion a échoué",
-      "failedFallback": "Le jeu de données n'a pas pu être converti.",
-      "filesTitle": "Fichiers",
-      "filesSubtitle": "URL publiques des fichiers convertis. Toute personne ayant une URL peut lire le fichier jusqu'à l'expiration du jeu de données.",
-      "manifest": "Manifeste",
-      "file": "Fichier",
-      "copyUrl": "Copier l'URL",
+      "copyId": "Copier l'ID du jeu de données",
       "copied": "Copié",
-      "copyFailed": "Impossible de copier l'URL",
-      "openUrl": "Ouvrir dans un nouvel onglet",
-      "progress": "Progression de la conversion",
-      "browse": "Parcourir le flux"
+      "copyFailed": "Impossible de copier"
     },
-    "browse": {
-      "back": "Retour au jeu de données",
-      "notReady": "Ce jeu de données pourra être parcouru une fois sa conversion en Parquet terminée."
-    },
-    "catalog": {
-      "back": "Retour au flux",
-      "notFound": "Ce jeu de données n'existe pas."
+    "viewer": {
+      "back": "Retour au Garage",
+      "backToFeed": "Retour au flux",
+      "loadError": "Échec du chargement du jeu de données.",
+      "notFound": "Ce jeu de données n'existe pas ou a expiré.",
+      "failed": "Le jeu de données n'a pas pu être converti.",
+      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau."
     }
   },
   "contactUs": {
