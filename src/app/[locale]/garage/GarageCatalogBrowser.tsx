@@ -18,11 +18,18 @@ const GarageDatasetViewer = dynamic(
 export default function GarageCatalogBrowser({
   feedId,
   datasetId,
+  provider,
 }: {
   feedId: string;
   datasetId: string;
+  /** The feed's main provider, as the feed page titles it. */
+  provider?: string;
 }): React.ReactElement {
   const t = useTranslations('garage');
+  const title =
+    provider != undefined && provider !== ''
+      ? `${provider} - ${datasetId}`
+      : datasetId;
 
   return (
     <Box>
@@ -40,12 +47,12 @@ export default function GarageCatalogBrowser({
         gutterBottom
         sx={{ overflowWrap: 'anywhere' }}
       >
-        {datasetId}
+        {title}
       </Typography>
       <GarageDatasetViewer
         kind='catalog'
         datasetId={datasetId}
-        description={datasetId}
+        description={title}
       />
     </Box>
   );
