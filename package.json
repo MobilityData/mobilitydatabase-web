@@ -29,7 +29,7 @@
     "firebase": "^10.4.0",
     "firebase-admin": "^13.0.2",
     "formik": "^2.4.5",
-    "gtfs-garage-web": "^0.6.1",
+    "gtfs-garage-web": "^0.7.0",
     "loadashes6": "^1.0.0",
     "maplibre-gl": "^5.24.1",
     "material-react-table": "^2.13.0",
