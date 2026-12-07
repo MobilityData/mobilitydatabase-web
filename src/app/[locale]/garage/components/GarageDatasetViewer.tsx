@@ -9,9 +9,12 @@ import { mapPart } from 'gtfs-garage-web/map';
 import { ParquetSource } from 'gtfs-garage-web/parquet';
 import 'gtfs-garage-web/style.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { useTheme } from '../../../context/ThemeProvider';
+import { useUserFeatureFlags } from '../../../hooks/useUserFeatureFlags';
 import {
   convertGtfsDatasetToParquet,
   getGtfsDatasetParquet,
+  getGtfsDatasetReportUrl,
   getUserDataset,
 } from '../../../services/garage-service';
 import {
@@ -19,6 +22,7 @@ import {
   type UserDatasetMessages,
   userDatasetState,
 } from '../lib/datasetState';
+import { garageQualityOptions } from '../lib/qualityOptions';
 
 export type GarageDatasetKind = 'user' | 'catalog';
 
@@ -71,6 +75,15 @@ export default function GarageDatasetViewer({
   const notFound = t('notFound');
   const failed = t('failed');
   const uploadMissing = t('uploadMissing');
+  const {
+    flags: { isGarageQualityEnabled },
+  } = useUserFeatureFlags();
+  const { mode } = useTheme();
+  // Read at mount only: a later toggle goes through `setTheme` below, so the
+  // viewer keeps its state instead of mounting again.
+  const modeAtMount = React.useRef(mode);
+  modeAtMount.current = mode;
+  const viewerRef = React.useRef<Viewer | undefined>(undefined);
 
   React.useEffect(() => {
     const host = container.current;
@@ -90,6 +103,12 @@ export default function GarageDatasetViewer({
     mountDataset(root, {
       description,
       map: mapPart,
+      theme: { mode: modeAtMount.current },
+      quality: garageQualityOptions(
+        kind,
+        isGarageQualityEnabled,
+        async () => await getGtfsDatasetReportUrl(datasetId),
+      ),
       dataset: datasetProvider(
         kind,
         datasetId,
@@ -106,6 +125,8 @@ export default function GarageDatasetViewer({
           mounted.destroy();
         } else {
           viewer = mounted;
+          viewerRef.current = mounted;
+          mounted.setTheme({ mode: modeAtMount.current });
         }
       },
       (error: unknown) => {
@@ -116,12 +137,27 @@ export default function GarageDatasetViewer({
     return () => {
       cancelled = true;
       viewer?.destroy();
+      if (viewerRef.current === viewer) {
+        viewerRef.current = undefined;
+      }
       root.remove();
       sources.forEach((source) => {
         void source.close();
       });
     };
-  }, [kind, datasetId, description, notFound, failed, uploadMissing]);
+  }, [
+    kind,
+    datasetId,
+    description,
+    notFound,
+    failed,
+    uploadMissing,
+    isGarageQualityEnabled,
+  ]);
+
+  React.useEffect(() => {
+    viewerRef.current?.setTheme({ mode });
+  }, [mode]);
 
   return (
     <Box
@@ -132,11 +168,6 @@ export default function GarageDatasetViewer({
         overflow: 'hidden',
         border: 1,
         borderColor: 'divider',
-        // The viewer only has a light design for now; without this it
-        // inherits the dark theme's light text onto its own white panels.
-        colorScheme: 'light',
-        color: 'common.black',
-        bgcolor: 'common.white',
       }}
     />
   );

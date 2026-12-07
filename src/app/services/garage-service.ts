@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './garage-api-types';
 import { generateAuthMiddlewareWithToken } from './api-auth-middleware';
+import { getDatasetGtfs } from './feeds';
 import { getUserAccessToken } from './profile-service';
 
 export type UserDataset = components['schemas']['UserDataset'];
@@ -252,4 +253,16 @@ export const convertGtfsDatasetToParquet = async (
   } finally {
     garageClient.eject(authMiddleware);
   }
+};
+
+/**
+ * The JSON validation report URL of a catalog GTFS dataset. Resolves to null
+ * when the dataset does not exist or has no report.
+ */
+export const getGtfsDatasetReportUrl = async (
+  id: string,
+): Promise<string | null> => {
+  const accessToken = await getUserAccessToken();
+  const dataset = await getDatasetGtfs(id, accessToken);
+  return dataset?.validation_report?.url_json ?? null;
 };
