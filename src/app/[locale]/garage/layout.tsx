@@ -2,8 +2,7 @@
 
 import { type ReactElement, type ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import { Box, Container, Skeleton, Typography } from '@mui/material';
-import { useTranslations } from 'next-intl';
+import { Box, Container, Skeleton } from '@mui/material';
 import { useUserFeatureFlags } from '../../hooks/useUserFeatureFlags';
 import { ProtectedPageWrapper } from '../../components/ProtectedPageWrapper';
 import { ReduxGateWrapper } from '../../components/ReduxGateWrapper';
@@ -19,7 +18,6 @@ interface Props {
  * gate: the Garage API enforces the same flag on every call.
  */
 function GarageLayoutContent({ children }: Props): ReactElement {
-  const t = useTranslations('garage');
   const {
     flags: { isGarageEnabled },
     isResolved,
@@ -33,14 +31,6 @@ function GarageLayoutContent({ children }: Props): ReactElement {
 
   return (
     <Container component='main' maxWidth='xl' sx={{ mx: 'auto' }}>
-      <Typography
-        component='h1'
-        variant='h4'
-        color='primary'
-        sx={{ fontWeight: 'bold' }}
-      >
-        {t('title')}
-      </Typography>
       <Box sx={{ mt: 2 }}>
         {isResolved ? (
           children

@@ -42,10 +42,11 @@ export default function GarageCatalogBrowser({
         {t('viewer.backToFeed')}
       </Button>
       <Typography
-        variant='sectionTitle'
-        component='h2'
+        component='h1'
+        variant='h5'
+        color='primary'
         gutterBottom
-        sx={{ overflowWrap: 'anywhere' }}
+        sx={{ fontWeight: 'bold', overflowWrap: 'anywhere' }}
       >
         {title}
       </Typography>

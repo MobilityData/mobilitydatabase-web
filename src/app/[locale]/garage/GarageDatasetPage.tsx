@@ -147,9 +147,10 @@ export default function GarageDatasetPage({
       </Snackbar>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
         <Typography
-          variant='sectionTitle'
-          component='h2'
-          sx={{ overflowWrap: 'anywhere' }}
+          component='h1'
+          variant='h5'
+          color='primary'
+          sx={{ fontWeight: 'bold', overflowWrap: 'anywhere' }}
         >
           {dataset.filename}
         </Typography>
