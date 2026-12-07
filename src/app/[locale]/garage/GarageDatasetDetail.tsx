@@ -25,6 +25,7 @@ import {
 import {
   ArrowBack,
   DeleteOutlined,
+  MapOutlined,
   OpenInNewOutlined,
 } from '@mui/icons-material';
 import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
@@ -281,17 +282,30 @@ export default function GarageDatasetDetail({
         title={dataset.filename}
         sx={{ '& .MuiTypography-sectionTitle': { overflowWrap: 'anywhere' } }}
         action={
-          <Button
-            variant='outlined'
-            color='error'
-            startIcon={<DeleteOutlined />}
-            onClick={() => {
-              setDeleteOpen(true);
-            }}
-            data-testid='garageDeleteDatasetButton'
-          >
-            {t('delete')}
-          </Button>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {files != null && (
+              <Button
+                variant='contained'
+                startIcon={<MapOutlined />}
+                component={LocaleLink}
+                href={`${GARAGE_TARGET}/${encodeURIComponent(dataset.id)}/browse`}
+                data-testid='garageBrowseDatasetButton'
+              >
+                {t('detail.browse')}
+              </Button>
+            )}
+            <Button
+              variant='outlined'
+              color='error'
+              startIcon={<DeleteOutlined />}
+              onClick={() => {
+                setDeleteOpen(true);
+              }}
+              data-testid='garageDeleteDatasetButton'
+            >
+              {t('delete')}
+            </Button>
+          </Box>
         }
       >
         <DatasetStatusChip dataset={dataset} />

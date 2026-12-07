@@ -276,6 +276,7 @@
     "unableToDownloadFeed": "Unable to download this feed. If there is a more recent URL for this feed, <link>please submit it here</link>",
     "feedHasBeenReplaced": "This feed has been replaced with a different producer URL. <link>Go to the new feed here</link>.",
     "downloadLatest": "Download Latest",
+    "browseFeed": "Parcourir le flux",
     "seeLicense": "See License",
     "coveredAreaTitle": "Covered Area",
     "boundingBoxView": "Bounding Box",
@@ -812,7 +813,16 @@
       "copied": "Copié",
       "copyFailed": "Impossible de copier l'URL",
       "openUrl": "Ouvrir dans un nouvel onglet",
-      "progress": "Progression de la conversion"
+      "progress": "Progression de la conversion",
+      "browse": "Parcourir le flux"
+    },
+    "browse": {
+      "back": "Retour au jeu de données",
+      "notReady": "Ce jeu de données pourra être parcouru une fois sa conversion en Parquet terminée."
+    },
+    "catalog": {
+      "back": "Retour au flux",
+      "notFound": "Ce jeu de données n'existe pas."
     }
   },
   "contactUs": {

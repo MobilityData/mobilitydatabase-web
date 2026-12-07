@@ -14,6 +14,8 @@ export type SignedUpload = components['schemas']['SignedUpload'];
 export type UploadUserDatasetResponse =
   components['schemas']['UploadUserDatasetResponse'];
 
+export type GtfsDatasetParquet = components['schemas']['GtfsDatasetParquet'];
+
 /**
  * SWR cache key prefix for the current user's Garage datasets, followed by the
  * user's uid so another user signing in on the same tab never sees them.
@@ -191,4 +193,63 @@ export const uploadDatasetFile = async (
     );
     request.send(file);
   });
+};
+
+/**
+ * Where the Parquet conversion of a catalog GTFS dataset stands. Resolves to
+ * null when the dataset does not exist.
+ */
+export const getGtfsDatasetParquet = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<GtfsDatasetParquet | null> => {
+  const accessToken = await getUserAccessToken();
+  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
+  garageClient.use(authMiddleware);
+  try {
+    const { data, error, response } = await garageClient.GET(
+      '/v1/garage/gtfs_datasets/{id}/parquet',
+      { params: { path: { id } }, signal },
+    );
+    if (response.status === 404) {
+      return null;
+    }
+    if (error !== undefined || data === undefined) {
+      throw new GarageApiError(
+        'Failed to retrieve the dataset conversion',
+        response.status,
+      );
+    }
+    return data;
+  } finally {
+    garageClient.eject(authMiddleware);
+  }
+};
+
+/**
+ * Start converting a catalog GTFS dataset to Parquet. Does nothing when it is
+ * already converted or being converted, and resolves to where it stands.
+ */
+export const convertGtfsDatasetToParquet = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<GtfsDatasetParquet> => {
+  const accessToken = await getUserAccessToken();
+  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
+  garageClient.use(authMiddleware);
+  try {
+    const { data, error, response } = await garageClient.POST(
+      '/v1/garage/gtfs_datasets/{id}/parquet',
+      { params: { path: { id } }, signal },
+    );
+    if (error !== undefined || data === undefined) {
+      throw new GarageApiError(
+        'Failed to start the dataset conversion',
+        response.status,
+      );
+    }
+    return data;
+  } finally {
+    garageClient.eject(authMiddleware);
+  }
 };

@@ -84,6 +84,39 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/garage/gtfs_datasets/{id}/parquet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The catalog GTFS dataset's ID. */
+        id: components['parameters']['gtfs_dataset_id'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Get the Parquet state of a catalog GTFS dataset
+     * @description Returns whether a GTFS dataset from the Mobility Database catalog has been converted to Parquet, and how far
+     *     along a conversion is. Once the status is `ready`, `base_url` is where the files are served:
+     *     `{base_url}/manifest.json` describes the dataset and each table is `{base_url}/{table}.parquet`. The files
+     *     are public and answer HTTP range requests. Never starts a conversion, so it is safe to poll.
+     */
+    get: operations['getGtfsDatasetParquet'];
+    put?: never;
+    /**
+     * Convert a catalog GTFS dataset to Parquet
+     * @description Starts converting a GTFS dataset from the Mobility Database catalog to Parquet, unless it is already
+     *     converted or being converted. The conversion runs in the background: poll the GET on this path until the
+     *     status is `ready` or `failed`. The converted files expire after a while; asking again after that converts
+     *     the dataset again.
+     */
+    post: operations['convertGtfsDatasetToParquet'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -215,6 +248,55 @@ export interface components {
        */
       url: string;
     };
+    /**
+     * @description Where the Parquet conversion of a catalog GTFS dataset stands. `base_url` and `expires_at` are set when the
+     *     status is `ready`, `phase`, `done`, `total` and `detail` when it is `preparing`, and `message` when it is
+     *     `failed`.
+     */
+    GtfsDatasetParquet: {
+      /**
+       * @description The catalog GTFS dataset's ID.
+       * @example mdb-1210-202402121801
+       */
+      id: string;
+      status: components['schemas']['GtfsDatasetParquetStatus'];
+      /**
+       * Format: url
+       * @description Where the Parquet files are served, without a trailing slash. `{base_url}/manifest.json` describes the
+       *     dataset and each table is `{base_url}/{table}.parquet`.
+       * @example https://storage.googleapis.com/mobilitydata-datasets-prod/mdb-1210/mdb-1210-202402121801/parquet
+       */
+      base_url?: string | null;
+      /**
+       * Format: date-time
+       * @description When the converted files are deleted.
+       */
+      expires_at?: string | null;
+      /**
+       * @description The step the conversion is in: `start`, `download`, `extract`, `convert`, `upload` or `summarise`.
+       * @example convert
+       */
+      phase?: string | null;
+      /** @description Units of the current step finished, out of `total`. */
+      done?: number | null;
+      /** @description Units in the current step, or 0 when the step does not count them. */
+      total?: number | null;
+      /**
+       * @description What the current step is working on, such as the table being converted.
+       * @example stop_times
+       */
+      detail?: string | null;
+      /** @description Why the conversion failed. */
+      message?: string | null;
+    };
+    /**
+     * @description - `absent`: not converted, or the converted files have expired.
+     *     - `preparing`: being converted.
+     *     - `ready`: converted; read it from `base_url`.
+     *     - `failed`: the conversion failed. Asking again starts a new one.
+     * @enum {string}
+     */
+    GtfsDatasetParquetStatus: 'absent' | 'preparing' | 'ready' | 'failed';
     Error: {
       /** @description The error message. */
       detail: string;
@@ -255,6 +337,15 @@ export interface components {
         'application/json': components['schemas']['Error'];
       };
     };
+    /** @description No GTFS dataset with this ID exists in the catalog. */
+    GtfsDatasetNotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
     /** @description The file is larger than the allowed upload size. */
     PayloadTooLarge: {
       headers: {
@@ -268,6 +359,8 @@ export interface components {
   parameters: {
     /** @description The dataset's ID. */
     dataset_id: string;
+    /** @description The catalog GTFS dataset's ID. */
+    gtfs_dataset_id: string;
     /** @description The number of items to be returned. */
     limit: number;
     /** @description Offset of the first item to return. */
@@ -383,6 +476,61 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+    };
+  };
+  getGtfsDatasetParquet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The catalog GTFS dataset's ID. */
+        id: components['parameters']['gtfs_dataset_id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The dataset's Parquet state, including `absent` when it has not been converted. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GtfsDatasetParquet'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['GtfsDatasetNotFound'];
+    };
+  };
+  convertGtfsDatasetToParquet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The catalog GTFS dataset's ID. */
+        id: components['parameters']['gtfs_dataset_id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /**
+       * @description The dataset's Parquet state. `preparing` when a conversion was started or is already running, `ready`
+       *     when the dataset is already converted.
+       */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GtfsDatasetParquet'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['GtfsDatasetNotFound'];
     };
   };
 }

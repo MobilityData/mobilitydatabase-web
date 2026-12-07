@@ -276,6 +276,7 @@
     "unableToDownloadFeed": "Unable to download this feed. If there is a more recent URL for this feed, <link>please submit it here</link>",
     "feedHasBeenReplaced": "This feed has been replaced with a different producer URL. <link>Go to the new feed here</link>.",
     "downloadLatest": "Download Latest",
+    "browseFeed": "Browse Feed",
     "seeLicense": "See License",
     "coveredAreaTitle": "Covered Area",
     "boundingBoxView": "Bounding Box",
@@ -812,7 +813,16 @@
       "copied": "Copied",
       "copyFailed": "Could not copy the URL",
       "openUrl": "Open in a new tab",
-      "progress": "Conversion progress"
+      "progress": "Conversion progress",
+      "browse": "Browse feed"
+    },
+    "browse": {
+      "back": "Back to dataset",
+      "notReady": "This dataset can be browsed once its conversion to Parquet has finished."
+    },
+    "catalog": {
+      "back": "Back to feed",
+      "notFound": "This dataset does not exist."
     }
   },
   "contactUs": {

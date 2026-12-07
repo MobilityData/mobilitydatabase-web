@@ -120,3 +120,11 @@ export function uploadErrorKey(
   }
   return step === 'create' ? 'createFailed' : 'uploadFailed';
 }
+
+/**
+ * The folder a converted dataset's files live in, from its manifest URL. The
+ * viewer reads `{folder}/manifest.json` and `{folder}/{table}.parquet`.
+ */
+export function datasetBaseUrl(manifestUrl: string): string {
+  return manifestUrl.slice(0, manifestUrl.lastIndexOf('/'));
+}

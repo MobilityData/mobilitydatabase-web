@@ -1,5 +1,6 @@
 import type { UserDataset } from '../../../services/garage-service';
 import {
+  datasetBaseUrl,
   DATASET_POLL_INTERVAL_MS,
   DATASETS_POLL_INTERVAL_MS,
   datasetRefreshInterval,
@@ -127,5 +128,15 @@ describe('uploadErrorKey', () => {
   it('falls back to the step that failed', () => {
     expect(uploadErrorKey(500, 'create')).toBe('createFailed');
     expect(uploadErrorKey(undefined, 'upload')).toBe('uploadFailed');
+  });
+});
+
+describe('datasetBaseUrl', () => {
+  it('drops the manifest file name', () => {
+    expect(
+      datasetBaseUrl(
+        'https://storage.googleapis.com/outputs/u1/tasks/t1/manifest.json',
+      ),
+    ).toBe('https://storage.googleapis.com/outputs/u1/tasks/t1');
   });
 });

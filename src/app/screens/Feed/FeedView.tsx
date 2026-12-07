@@ -24,6 +24,7 @@ import {
   isGtfsOrGtfsRtFeedType,
 } from '../../services/feeds/utils';
 import ClientDownloadButton from './components/ClientDownloadButton';
+import ClientBrowseFeedButton from './components/ClientBrowseFeedButton';
 import RevalidateCacheButton from './components/RevalidateCacheButton';
 import { type components } from '../../services/feeds/types';
 import ClientQualityReportButton from './components/ClientQualityReportButton';
@@ -110,6 +111,11 @@ export default async function FeedView({
     feed?.data_type === 'gtfs'
       ? (feed as GTFSFeedType)?.latest_dataset?.hosted_url
       : feed?.source_info?.producer_url;
+
+  const latestDatasetId =
+    feed?.data_type === 'gtfs'
+      ? (feed as GTFSFeedType)?.latest_dataset?.id
+      : undefined;
 
   const gbfsOpenFeedUrlElement = (): React.ReactElement => {
     if (gbfsAutodiscoveryUrl == undefined) {
@@ -220,6 +226,14 @@ export default async function FeedView({
                 downloadLatestUrl != null &&
                 downloadLatestUrl.length > 0 && (
                   <ClientDownloadButton url={downloadLatestUrl} />
+                )}
+              {feed.id != null &&
+                latestDatasetId != null &&
+                latestDatasetId.length > 0 && (
+                  <ClientBrowseFeedButton
+                    feedId={feed.id}
+                    datasetId={latestDatasetId}
+                  />
                 )}
               {isGtfsFeedType(feed) && (
                 <ClientQualityAnalysisButton
