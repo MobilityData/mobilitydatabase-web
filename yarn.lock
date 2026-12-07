@@ -8129,10 +8129,10 @@ graphql@^16.12.0:
   resolved "https://registry.yarnpkg.com/graphql/-/graphql-16.12.0.tgz#28cc2462435b1ac3fdc6976d030cef83a0c13ac7"
   integrity sha512-DKKrynuQRne0PNpEbzuEdHlYOMksHSUI8Zc9Unei5gTsMNA2/vMpoMz/yKba50pejK56qj98qM0SjYxAKi13gQ==
 
-gtfs-garage-web@^0.7.0:
-  version "0.7.0"
-  resolved "https://registry.yarnpkg.com/gtfs-garage-web/-/gtfs-garage-web-0.7.0.tgz#172c190da19b0e453088db6dff25353baae32c1f"
-  integrity sha512-QWomcEshchZIoCCObSyRrb5a52LYF9lTUaTJuUNxuDgqAbBXY573SBrhyPbDZtTWsq5FYSLD15E1xfi2zMS0aQ==
+gtfs-garage-web@^0.7.1:
+  version "0.7.1"
+  resolved "https://registry.yarnpkg.com/gtfs-garage-web/-/gtfs-garage-web-0.7.1.tgz#08d31f2749ccba55250a0c72010506ade1c835d5"
+  integrity sha512-MYoZ8G2kjonFAkmDoOmM3l0+xBJRcz1zGh9BKvFIdzhjYJzQPS7drrO3MvvQ3U48+ZKpP/8z81eCye03t+5vCA==
 
 gtoken@^7.0.0:
   version "7.1.0"
