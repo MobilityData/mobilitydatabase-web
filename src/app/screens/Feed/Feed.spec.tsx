@@ -12,6 +12,7 @@ import {
   generateMapPageTitle,
   generateSealPageTitle,
   generateMapDescriptionMetaTag,
+  formatUtcDateString,
 } from './Feed.functions';
 import FeedTitle from './components/FeedTitle';
 
@@ -353,5 +354,16 @@ describe('Feed page', () => {
       '',
     );
     expect(descriptionAllEmpty).toEqual('');
+  });
+});
+
+describe('formatUtcDateString', () => {
+  it('uses the UTC calendar date, not the local one', () => {
+    // Downloads run just after midnight UTC; west of UTC this is still the 28th locally
+    expect(formatUtcDateString('2025-09-29T00:45:00Z')).toBe('Mon Sep 29 2025');
+    expect(formatUtcDateString('2025-09-29T23:59:59Z')).toBe('Mon Sep 29 2025');
+    expect(formatUtcDateString('2025-09-29T22:00:00-05:00')).toBe(
+      'Tue Sep 30 2025',
+    );
   });
 });

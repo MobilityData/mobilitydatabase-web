@@ -180,6 +180,20 @@ export function generateSealDescriptionMetaTag(
   });
 }
 
+/**
+ * Formats a timestamp like `Date.toDateString()` ("Mon Sep 29 2025"), but using
+ * the UTC calendar date instead of the browser's local one. Dataset downloads
+ * run at midnight UTC, so a local date can show the day before west of UTC.
+ */
+export const formatUtcDateString = (timestamp: string): string => {
+  const date = new Date(timestamp);
+  return new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  ).toDateString();
+};
+
 export const formatServiceDateRange = (
   dateStart: string,
   dateEnd: string,

@@ -28,7 +28,7 @@ import SummarizeIcon from '@mui/icons-material/Summarize';
 import CodeIcon from '@mui/icons-material/Code';
 import DateRangeIcon from '@mui/icons-material/DateRange';
 import { WEB_VALIDATOR_LINK } from '../../../constants/Navigation';
-import { formatServiceDateRange } from '../Feed.functions';
+import { formatServiceDateRange, formatUtcDateString } from '../Feed.functions';
 import { useTranslations } from 'next-intl';
 import { getGtfsFeedDatasets } from '../../../services/feeds';
 import { getUserAccessToken } from '../../../services/profile-service';
@@ -203,7 +203,7 @@ export default function PreviousDatasets({
                     <TableCell>
                       <Typography variant='body1'>
                         {index === 0 && <b>Latest: </b>}
-                        {new Date(dataset.downloaded_at).toDateString()}
+                        {formatUtcDateString(dataset.downloaded_at)}
                       </Typography>
                     </TableCell>
                   )}
@@ -457,7 +457,7 @@ export default function PreviousDatasets({
                         >
                           <Button
                             variant='text'
-                            aria-label={`${t('datasetHistoryTooltip.downloadReport')}${dataset.downloaded_at != null ? ` - ${new Date(dataset.downloaded_at).toDateString()}` : ''}`}
+                            aria-label={`${t('datasetHistoryTooltip.downloadReport')}${dataset.downloaded_at != null ? ` - ${formatUtcDateString(dataset.downloaded_at)}` : ''}`}
                             startIcon={<DownloadOutlined aria-hidden />}
                             size='medium'
                             href={dataset.hosted_url}
@@ -473,7 +473,7 @@ export default function PreviousDatasets({
                           sx={{ mx: 2 }}
                           disableElevation
                           endIcon={<LaunchOutlined aria-hidden />}
-                          aria-label={`${t('runValidationReportYourself')}${dataset.downloaded_at != null ? ` – ${new Date(dataset.downloaded_at).toDateString()}` : ''}`}
+                          aria-label={`${t('runValidationReportYourself')}${dataset.downloaded_at != null ? ` – ${formatUtcDateString(dataset.downloaded_at)}` : ''}`}
                           href={WEB_VALIDATOR_LINK}
                           target='_blank'
                           rel='noreferrer'
@@ -491,7 +491,7 @@ export default function PreviousDatasets({
                           >
                             <IconButton
                               color='primary'
-                              aria-label={`${t('datasetHistoryTooltip.viewReport')}${dataset.downloaded_at != null ? ` – ${new Date(dataset.downloaded_at).toDateString()}` : ''}`}
+                              aria-label={`${t('datasetHistoryTooltip.viewReport')}${dataset.downloaded_at != null ? ` – ${formatUtcDateString(dataset.downloaded_at)}` : ''}`}
                               size='medium'
                               href={`${dataset?.validation_report?.url_html}`}
                               target='_blank'
@@ -508,7 +508,7 @@ export default function PreviousDatasets({
                           >
                             <IconButton
                               color='primary'
-                              aria-label={`${t('datasetHistoryTooltip.viewJsonReport')}${dataset.downloaded_at != null ? ` – ${new Date(dataset.downloaded_at).toDateString()}` : ''}`}
+                              aria-label={`${t('datasetHistoryTooltip.viewJsonReport')}${dataset.downloaded_at != null ? ` – ${formatUtcDateString(dataset.downloaded_at)}` : ''}`}
                               size='medium'
                               href={`${dataset?.validation_report?.url_json}`}
                               target='_blank'

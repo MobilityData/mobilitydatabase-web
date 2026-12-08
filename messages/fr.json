@@ -568,7 +568,7 @@
       "viewJsonReport": "View Validation Report in JSON format"
     },
     "datasetHistoryColumns": {
-      "downloadedAt": "Téléchargé le",
+      "downloadedAt": "Téléchargé le (UTC)",
       "serviceDateRange": "Plage de dates de service",
       "sizeZipped": "Taille compressée (Mo)",
       "sizeUnzipped": "Taille décompressée (Mo)",
