@@ -1,7 +1,8 @@
 {
   "common": {
-    "sealFeedbackButtonLabel": "Got feedback?",
+    "feedbackButtonLabel": "Got feedback?",
     "sealFeedbackButtonAriaLabel": "Share feedback on the Seal of Reliability (opens in a new tab)",
+    "notificationsFeedbackButtonAriaLabel": "Share feedback on notifications (opens in a new tab)",
     "copyToClipboard": "Copy to clipboard",
     "copied": "Copied!",
     "name": "Name",
@@ -145,6 +146,29 @@
     "unsupportedMode": "This link is for an action Mobility Database doesn't support.",
     "missingCode": "This link is missing the security code it needs.",
     "backToSignIn": "Go to sign in"
+  },
+  "unsubscribe": {
+    "loadingTitle": "Loading your subscription",
+    "loadingDescription": "Please wait while we look up this notification.",
+    "title": "Unsubscribe from emails",
+    "description": "This link is for your <strong>{type}</strong> notifications only. Unsubscribing from them won't change any of your other Mobility Database notifications.",
+    "alreadyUnsubscribedTitle": "Already unsubscribed",
+    "alreadyUnsubscribedDescription": "You no longer receive <strong>{type}</strong> notifications. You can still unsubscribe from all your other notifications below.",
+    "unsubscribeOne": "Unsubscribe from {type} only",
+    "unsubscribeAll": "Unsubscribe from all notifications",
+    "manageNotifications": "Manage notifications",
+    "manageHint": "To choose which feeds or notification types you hear about, use Manage notifications.",
+    "successTitle": "You've been unsubscribed",
+    "successOneDescription": "You'll no longer receive <strong>{type}</strong> notifications. Your other notifications are unchanged.",
+    "successAllDescription": "You'll no longer receive any Mobility Database notification emails.",
+    "errorTitle": "Unable to unsubscribe",
+    "notFoundDescription": "This unsubscribe link is invalid, or you've already unsubscribed.",
+    "loadFailedDescription": "We couldn't load this subscription. Please try again in a moment.",
+    "unsubscribeFailed": "Something went wrong and you're still subscribed. Please try again.",
+    "tryAgain": "Try again",
+    "brevoUnsubscribedTitle": "You've been unsubscribed",
+    "brevoUnsubscribedDescription": "You'll no longer receive Mobility Database API announcements. Your account can take up to 24 hours to show this change.",
+    "signInToManage": "Sign in to manage other subscriptions"
   },
   "resetPassword": {
     "verifyingTitle": "Checking your link",
@@ -546,7 +570,7 @@
       "viewJsonReport": "View Validation Report in JSON format"
     },
     "datasetHistoryColumns": {
-      "downloadedAt": "Downloaded At",
+      "downloadedAt": "Downloaded On (UTC)",
       "serviceDateRange": "Service Date Range",
       "sizeZipped": "Size Zipped (MB)",
       "sizeUnzipped": "Size Unzipped (MB)",
@@ -674,6 +698,7 @@
     "personalInformationSubtitle": "Your account details and contact information",
     "saveSuccess": "Account changes were successful",
     "saveError": "Failed to save account changes. Please try again.",
+    "announcementsSyncFailed": "We couldn't refresh your API announcements preference. If you just unsubscribed from an email, it can take up to 24 hours to show here.",
     "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel",

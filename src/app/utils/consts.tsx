@@ -243,6 +243,12 @@ export const DATASET_FEATURES: DatasetFeatures = {
     linkToInfo:
       'https://gtfs.org/getting-started/features/base-add-ons/#attributions',
   },
+  'License Information': {
+    component: 'Base add-ons',
+    fileNames: ['licenses.txt'],
+    linkToInfo:
+      'https://gtfs.org/getting-started/features/base-add-ons/#license-information',
+  },
   'Continuous Stops': {
     component: 'Flexible Services',
     fileNames: ['routes.txt', 'stop_times.txt'],

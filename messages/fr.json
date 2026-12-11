@@ -1,7 +1,8 @@
 {
   "common": {
-    "sealFeedbackButtonLabel": "Des commentaires ?",
+    "feedbackButtonLabel": "Des commentaires ?",
     "sealFeedbackButtonAriaLabel": "Donnez votre avis sur le Sceau de fiabilité (ouvre un nouvel onglet)",
+    "notificationsFeedbackButtonAriaLabel": "Donnez votre avis sur les notifications (ouvre un nouvel onglet)",
     "copyToClipboard": "Copier dans le presse-papiers",
     "copied": "Copié!",
     "name": "Nom",
@@ -145,6 +146,29 @@
     "unsupportedMode": "Ce lien correspond à une action que Mobility Database ne prend pas en charge.",
     "missingCode": "Il manque à ce lien le code de sécurité nécessaire.",
     "backToSignIn": "Aller à la connexion"
+  },
+  "unsubscribe": {
+    "loadingTitle": "Chargement de votre abonnement",
+    "loadingDescription": "Veuillez patienter pendant que nous recherchons cette notification.",
+    "title": "Se désabonner des courriels",
+    "description": "Ce lien concerne uniquement vos notifications <strong>{type}</strong>. Vous désabonner de celles-ci ne modifiera aucune de vos autres notifications de Mobility Database.",
+    "alreadyUnsubscribedTitle": "Déjà désabonné",
+    "alreadyUnsubscribedDescription": "Vous ne recevez plus les notifications <strong>{type}</strong>. Vous pouvez tout de même vous désabonner de toutes vos autres notifications ci-dessous.",
+    "unsubscribeOne": "Se désabonner de {type} uniquement",
+    "unsubscribeAll": "Se désabonner de toutes les notifications",
+    "manageNotifications": "Gérer les notifications",
+    "manageHint": "Pour choisir les flux ou les types de notifications qui vous intéressent, utilisez Gérer les notifications.",
+    "successTitle": "Vous êtes désabonné",
+    "successOneDescription": "Vous ne recevrez plus les notifications <strong>{type}</strong>. Vos autres notifications restent inchangées.",
+    "successAllDescription": "Vous ne recevrez plus aucun courriel de notification de Mobility Database.",
+    "errorTitle": "Impossible de se désabonner",
+    "notFoundDescription": "Ce lien de désabonnement n'est pas valide, ou vous êtes déjà désabonné.",
+    "loadFailedDescription": "Nous n'avons pas pu charger cet abonnement. Veuillez réessayer dans un instant.",
+    "unsubscribeFailed": "Une erreur s'est produite et vous êtes toujours abonné. Veuillez réessayer.",
+    "tryAgain": "Réessayer",
+    "brevoUnsubscribedTitle": "Vous êtes désabonné",
+    "brevoUnsubscribedDescription": "Vous ne recevrez plus les annonces de l'API de la Mobility Database. La mise à jour de votre compte peut prendre jusqu'à 24 heures.",
+    "signInToManage": "Se connecter pour gérer les autres abonnements"
   },
   "resetPassword": {
     "verifyingTitle": "Vérification de votre lien",
@@ -546,7 +570,7 @@
       "viewJsonReport": "View Validation Report in JSON format"
     },
     "datasetHistoryColumns": {
-      "downloadedAt": "Téléchargé le",
+      "downloadedAt": "Téléchargé le (UTC)",
       "serviceDateRange": "Plage de dates de service",
       "sizeZipped": "Taille compressée (Mo)",
       "sizeUnzipped": "Taille décompressée (Mo)",
@@ -674,6 +698,7 @@
     "personalInformationSubtitle": "Vos informations de compte et de contact",
     "saveSuccess": "Les modifications du compte ont été effectuées avec succès",
     "saveError": "Échec de l'enregistrement des modifications du compte. Veuillez réessayer.",
+    "announcementsSyncFailed": "Nous n'avons pas pu actualiser votre préférence pour les annonces de l'API. Si vous venez de vous désabonner depuis un courriel, l'affichage peut prendre jusqu'à 24 heures.",
     "edit": "Modifier",
     "save": "Enregistrer",
     "cancel": "Annuler",
