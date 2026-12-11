@@ -208,6 +208,35 @@ Notable lint rules: `@typescript-eslint/no-floating-promises` and `no-explicit-a
 off** with a TODO — lint will not catch dependency mistakes, so reason about them yourself. `yarn lint`
 covers `src` only.
 
+### UI visual language — match the feed detail and Seal pages
+
+Every new page, component, and prototype must look like the feed detail page
+(`src/app/screens/Feed/FeedView.tsx`) and the Seal of Reliability page
+(`src/app/[locale]/seal-of-reliability/components/SealOfReliabilityDescriptionPage.tsx`). Build from the
+app's existing pieces instead of styling raw MUI from scratch:
+
+- **Layout:** `<Container component='main' maxWidth='lg'>` holding grey `SectionContainer` blocks
+  (`components/SectionContainer.tsx`, `mt: 4`–`5` between them). Inside a section, white
+  `<Card variant='section'>` cards (borderless, defined in `Theme.ts`).
+- **Headings:** page title `Typography variant='h1'` (primary colour); lead text `body1` + `text.secondary`;
+  section headings `Typography variant='sectionTitle'` (optional leading icon); card titles
+  `CardSectionTitle` (muted icon + label).
+- **Page header:** `BreadcrumbNavigation` (Back + crumbs) at the top of the first section.
+- **Actions:** theme `Button`s only (`contained` / `outlined` / `text`; the theme sets the mono font and 2px
+  outline). A row of actions sits under a `borderTop: 1px solid divider` with `pt: 3`, like the feed CTA row.
+- **Label case:** button and toggle-option labels are capitalized (`textTransform: 'capitalize'`, e.g.
+  "Basic Auth"), never uppercase. MUI's `ToggleButton` uppercases by default, so override it.
+- **Status:** `Chip variant='outlined'` + icon + palette colour (like the feed "errors" chip).
+- **Notices:** `ContentBox` with a coloured `outlineColor`, or `WarningContentBox`, rather than MUI `Alert`.
+- **Tables:** `TableContainer` on `background.default` with `borderRadius: '6px'`, bold header cells, striped
+  body rows (`'& tr:nth-of-type(odd)': { backgroundColor: 'action.hover' }`).
+- **Meters:** `subtitle2` label (`opacity: 0.7`, bold) + `LinearProgress` + caption row, like the Seal hero.
+- **Colours and radii:** theme palette tokens only, `6px` radius. No `Paper variant='outlined'`, elevation
+  or box-shadows, pill-shaped buttons, hard-coded colours, or one-off font sizes — so dark mode keeps working.
+
+Prototype chrome (switchers, set labels, the `/prototype` skill's picker pill) is exempt: it must not look
+like part of the design being judged.
+
 ### Maps and tables
 
 - Maps: `maplibre-gl` + `react-map-gl` + `pmtiles` (+ `@turf/center`). Base wrapper `components/Map.tsx`;
