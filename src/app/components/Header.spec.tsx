@@ -32,6 +32,11 @@ jest.mock('next/link', () => {
   return { __esModule: true, default: MockLink };
 });
 
+// The Feeds dropdown links through the locale-aware Link; reuse the plain one.
+jest.mock('../../i18n/navigation', () => ({
+  Link: (jest.requireMock('next/link') as { default: unknown }).default,
+}));
+
 jest.mock('./AuthSessionProvider', () => ({
   useAuthSession: () => ({
     email: 'rider@example.com',
@@ -107,6 +112,17 @@ describe('Header dropdown menus', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'gbfsValidator' }));
 
     expect(toolsButton).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the Feeds menu when one of its items is clicked', async () => {
+    await renderHeader();
+    const feedsButton = screen.getByRole('link', { name: 'Feeds' });
+    fireEvent.mouseEnter(feedsButton.parentElement as HTMLElement);
+    expect(feedsButton).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'locations' }));
+
+    expect(feedsButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes the account menu when one of its items is clicked', async () => {
