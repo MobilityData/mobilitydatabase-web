@@ -25,6 +25,7 @@ import { useColorScheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import {
+  GARAGE_TARGET,
   navigationAccountItem,
   SIGN_IN_TARGET,
   buildNavigationItems,
@@ -49,6 +50,7 @@ import HeaderSearchBar from './HeaderSearchBar';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useAuthSession } from './AuthSessionProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 
 // Lazy load components not needed for initial render
 const LogoutConfirmModal = dynamic(
@@ -100,6 +102,9 @@ export default function DrawerAppBar(): React.ReactElement {
   >(buildNavigationItems(defaultRemoteConfigValues));
   const locale = useLocale();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGarageEnabled },
+  } = useUserFeatureFlags();
   const tCommon = useTranslations('common');
 
   React.useEffect(() => {
@@ -334,7 +339,8 @@ export default function DrawerAppBar(): React.ReactElement {
                 })}
                 className={
                   activeTab.includes('validator') ||
-                  activeTab.includes('gtfs-feature-tracker')
+                  activeTab.includes('gtfs-feature-tracker') ||
+                  activeTab.includes(GARAGE_TARGET)
                     ? 'active short'
                     : ''
                 }
@@ -437,6 +443,29 @@ export default function DrawerAppBar(): React.ReactElement {
                             href='/gtfs-feature-tracker'
                           >
                             {tCommon('gtfsFeatureTracker')}
+                          </HeaderMenuItem>
+                        </MenuList>
+                      </Box>
+                    </>
+                  )}
+                  {isGarageEnabled && (
+                    <>
+                      <Divider
+                        orientation='vertical'
+                        flexItem
+                        sx={{ my: 2, opacity: 0.5 }}
+                      />
+                      {/* Workspace column */}
+                      <Box sx={{ minWidth: 220 }}>
+                        <Typography
+                          variant='overline'
+                          sx={headerDropdownMenuHeader}
+                        >
+                          {tCommon('workspace')}
+                        </Typography>
+                        <MenuList dense>
+                          <HeaderMenuItem component={Link} href={GARAGE_TARGET}>
+                            {tCommon('garage')}
                           </HeaderMenuItem>
                         </MenuList>
                       </Box>

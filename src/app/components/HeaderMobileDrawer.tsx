@@ -21,6 +21,7 @@ import { useColorScheme } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import {
   ACCOUNT_TARGET,
+  GARAGE_TARGET,
   gbfsMetricsNavItems,
   gtfsMetricsNavItems,
   SIGN_IN_TARGET,
@@ -30,6 +31,7 @@ import { fontFamily } from '../Theme';
 import { mobileNavElementStyle } from './Header.style';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useRemoteConfig } from '../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import ThemeToggle from './ThemeToggle';
@@ -54,6 +56,9 @@ export default function DrawerContent({
 }: DrawerContentProps): React.ReactElement {
   const router = useRouter();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGarageEnabled },
+  } = useUserFeatureFlags();
   const t = useTranslations('common');
   const tFeeds = useTranslations('feeds');
   const theme = useTheme();
@@ -257,6 +262,35 @@ export default function DrawerContent({
                   onClick={onClose}
                 >
                   {t('gtfsFeatureTracker')}
+                </Button>
+              </>
+            )}
+            {isGarageEnabled && (
+              <>
+                {/* Workspace sub-section */}
+                <Typography
+                  variant='caption'
+                  fontWeight={700}
+                  sx={{
+                    px: 2,
+                    pt: 1.5,
+                    pb: 0.5,
+                    display: 'block',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {t('workspace')}
+                </Typography>
+                <Button
+                  variant='text'
+                  sx={mobileNavElementStyle}
+                  component={LocaleLink}
+                  href={GARAGE_TARGET}
+                  onClick={onClose}
+                >
+                  {t('garage')}
                 </Button>
               </>
             )}

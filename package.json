@@ -3,6 +3,7 @@
   "version": "1.0.4",
   "private": true,
   "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0",
     "@emotion/cache": "11.14.0",
     "@emotion/react": "11.13.0",
     "@emotion/styled": "11.13.0",
@@ -28,6 +29,7 @@
     "firebase": "^10.4.0",
     "firebase-admin": "^13.0.2",
     "formik": "^2.4.5",
+    "gtfs-garage-web": "^0.7.1",
     "loadashes6": "^1.0.0",
     "maplibre-gl": "^5.24.1",
     "material-react-table": "^2.13.0",
@@ -75,6 +77,8 @@
     "generate:gbfs-validator-types": "npm exec -- openapi-typescript ./external_types/GbfsValidator.yaml -o src/app/services/feeds/gbfs-validator-types.ts && eslint src/app/services/feeds/gbfs-validator-types.ts --fix",
     "generate:user-api-types:output": "npm exec -- openapi-typescript ./external_types/UserServiceAPI.yaml -o $npm_config_output_file && eslint $npm_config_output_file --fix",
     "generate:user-api-types": "npm exec -- openapi-typescript ./external_types/UserServiceAPI.yaml -o src/app/services/user-service-api-types.ts && eslint src/app/services/user-service-api-types.ts --fix",
+    "generate:garage-api-types:output": "npm exec -- openapi-typescript ./external_types/GarageAPI.yaml -o $npm_config_output_file && eslint $npm_config_output_file --fix",
+    "generate:garage-api-types": "npm exec -- openapi-typescript ./external_types/GarageAPI.yaml -o src/app/services/garage-api-types.ts && eslint src/app/services/garage-api-types.ts --fix",
     "new-worktree": "bash scripts/new-worktree.sh",
     "remove-worktree": "bash scripts/remove-worktree.sh"
   },

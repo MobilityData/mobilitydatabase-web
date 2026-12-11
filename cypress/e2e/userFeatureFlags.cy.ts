@@ -31,6 +31,8 @@ const ALL_DEFAULTS = {
   isNotificationsEnabled: false,
   isSealFilterEnabled: false,
   isSealEnabled: false,
+  isGarageEnabled: false,
+  isGarageQualityEnabled: false,
 };
 
 interface MockFeature {

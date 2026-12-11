@@ -14,6 +14,10 @@ export interface UserFeatureFlags {
   isSealFilterEnabled: boolean;
   /** Enable all of the Seal of Reliability UI elements to display on the app */
   isSealEnabled: boolean;
+  /** Enable the Garage: upload GTFS datasets and convert them to Parquet */
+  isGarageEnabled: boolean;
+  /** Show the validation report and its tours for catalog datasets in the Garage viewer */
+  isGarageQualityEnabled: boolean;
 }
 
 /** Default values returned when the cookie is absent or a flag is not set for the user. */
@@ -21,6 +25,8 @@ export const defaultUserFeatureFlags: UserFeatureFlags = {
   isNotificationsEnabled: false,
   isSealFilterEnabled: false,
   isSealEnabled: false,
+  isGarageEnabled: false,
+  isGarageQualityEnabled: false,
 };
 
 /** Union of all known feature flag IDs — derived from UserFeatureFlags. */
