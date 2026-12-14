@@ -1,0 +1,1 @@
+{"schema":1,"section":"services","highlights":[{"id":"unused_services","score":0.25,"severity":"warning","title":"2 services no trip uses","detail":"In the new calendar, but no trip in trips.txt refers to them.","entities":[{"id":"fs","label":"Fri–Sun","note":"185 days"},{"id":"st","label":"Mon–Thu, Sat, Sun","note":"356 days"}]}]}

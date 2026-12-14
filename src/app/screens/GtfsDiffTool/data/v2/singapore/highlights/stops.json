@@ -1,0 +1,1 @@
+{"schema":1,"section":"stops","highlights":[{"id":"served_removed","score":0.9,"severity":"error","title":"2 stops removed that routes served","detail":"In the original feed at least one trip stopped there.","entities":[{"id":"CE1","label":"Bayfront","note":"served by CE"},{"id":"CE2","label":"Marina Bay","note":"served by CE"}]}]}

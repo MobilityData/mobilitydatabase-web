@@ -1,0 +1,1 @@
+{"columns":["stop_id","stop_code","stop_name","stop_desc","stop_lat","stop_lon","zone_id","stop_url","location_type","parent_station","platform_code"],"counts":{"added":1,"deleted":4,"modified":1,"unchanged":17270,"moved":0},"highlights_file":"highlights/stops.json","table":{"path":"analysis/stops.parquet","rows":200,"bytes":6637},"route_info_file":"raw/routes.parquet"}

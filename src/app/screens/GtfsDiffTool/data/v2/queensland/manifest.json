@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "id": "queensland",
+  "label": "queensland · mdb-3048",
+  "generated_at": "2026-12-14T14:28:15.943Z",
+  "feeds": {
+    "base": {
+      "file": "base-mdb-3048-202612110134.zip",
+      "publisher": "Department of Transport and Main Roads - Translink Division",
+      "start": "20261211",
+      "end": "20270209"
+    },
+    "new": {
+      "file": "new-mdb-3048-202612120015.zip",
+      "publisher": "Department of Transport and Main Roads - Translink Division",
+      "start": "20261212",
+      "end": "20270210"
+    }
+  },
+  "files": {
+    "analysis/routes.json": {
+      "bytes": 1750
+    },
+    "analysis/routes.parquet": {
+      "bytes": 150556
+    },
+    "analysis/services.json": {
+      "bytes": 1762
+    },
+    "analysis/shapes.parquet": {
+      "bytes": 702840
+    },
+    "analysis/stops.json": {
+      "bytes": 372
+    },
+    "analysis/stops.parquet": {
+      "bytes": 6637
+    },
+    "highlights/index.json": {
+      "bytes": 4243
+    },
+    "highlights/routes.json": {
+      "bytes": 5584
+    },
+    "highlights/services.json": {
+      "bytes": 5853
+    },
+    "highlights/stops.json": {
+      "bytes": 843
+    },
+    "highlights/trips.json": {
+      "bytes": 3788
+    },
+    "raw/calendar.parquet": {
+      "bytes": 13301
+    },
+    "raw/calendar_dates.parquet": {
+      "bytes": 8563
+    },
+    "raw/feed_info.parquet": {
+      "bytes": 3268
+    },
+    "raw/routes.parquet": {
+      "bytes": 49904
+    },
+    "raw/shapes.parquet": {
+      "bytes": 457312
+    },
+    "raw/stop_times.parquet": {
+      "bytes": 29540549
+    },
+    "raw/stops.parquet": {
+      "bytes": 626234
+    },
+    "raw/trips.parquet": {
+      "bytes": 4766187
+    },
+    "report.json": {
+      "bytes": 11314
+    },
+    "views/trips/base.parquet": {
+      "bytes": 12724022
+    },
+    "views/trips/calendar.json": {
+      "bytes": 7206
+    },
+    "views/trips/day-routes.parquet": {
+      "bytes": 79323
+    },
+    "views/trips/index.json": {
+      "bytes": 18156
+    },
+    "views/trips/new.parquet": {
+      "bytes": 11938681
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "singapore",
+  "label": "singapore",
+  "generated_at": "2026-12-14T14:30:39.258Z",
+  "feeds": {
+    "base": {
+      "file": "base-singapore-20260630.zip"
+    },
+    "new": {
+      "file": "new-singapore-20260724.zip"
+    }
+  },
+  "files": {
+    "analysis/routes.json": {
+      "bytes": 1573
+    },
+    "analysis/routes.parquet": {
+      "bytes": 61703
+    },
+    "analysis/services.json": {
+      "bytes": 7871
+    },
+    "analysis/shapes.parquet": {
+      "bytes": 240856
+    },
+    "analysis/stops.json": {
+      "bytes": 324
+    },
+    "analysis/stops.parquet": {
+      "bytes": 3053
+    },
+    "highlights/index.json": {
+      "bytes": 2445
+    },
+    "highlights/routes.json": {
+      "bytes": 2793
+    },
+    "highlights/services.json": {
+      "bytes": 337
+    },
+    "highlights/stops.json": {
+      "bytes": 333
+    },
+    "highlights/trips.json": {
+      "bytes": 1448
+    },
+    "raw/calendar.parquet": {
+      "bytes": 4294
+    },
+    "raw/calendar_dates.parquet": {
+      "bytes": 2707
+    },
+    "raw/routes.parquet": {
+      "bytes": 21462
+    },
+    "raw/shapes.parquet": {
+      "bytes": 32984
+    },
+    "raw/stop_times.parquet": {
+      "bytes": 34934298
+    },
+    "raw/stops.parquet": {
+      "bytes": 152096
+    },
+    "raw/transfers.parquet": {
+      "bytes": 1873
+    },
+    "raw/trips.parquet": {
+      "bytes": 1005199
+    },
+    "report.json": {
+      "bytes": 11143
+    },
+    "views/trips/base.parquet": {
+      "bytes": 8472383
+    },
+    "views/trips/calendar.json": {
+      "bytes": 17244
+    },
+    "views/trips/day-routes.parquet": {
+      "bytes": 40104
+    },
+    "views/trips/index.json": {
+      "bytes": 42018
+    },
+    "views/trips/new.parquet": {
+      "bytes": 8481707
+    }
+  }
+}

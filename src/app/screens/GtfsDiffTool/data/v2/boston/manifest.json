@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "id": "boston",
+  "label": "boston",
+  "generated_at": "2026-12-14T14:26:45.589Z",
+  "feeds": {
+    "base": {
+      "file": "boston-1.zip",
+      "publisher": "MBTA",
+      "version": "Summer 2026, 2026-07-15T15:16:59+00:00, version G",
+      "start": "20260715",
+      "end": "20260905"
+    },
+    "new": {
+      "file": "boston-2.zip",
+      "publisher": "MBTA",
+      "version": "Summer 2026, 2026-07-21T20:42:09+00:00, version G",
+      "start": "20260721",
+      "end": "20260905"
+    }
+  },
+  "files": {
+    "analysis/pathways.json": {
+      "bytes": 303236
+    },
+    "analysis/routes.json": {
+      "bytes": 853
+    },
+    "analysis/routes.parquet": {
+      "bytes": 51653
+    },
+    "analysis/services.json": {
+      "bytes": 1585
+    },
+    "analysis/shapes.parquet": {
+      "bytes": 163594
+    },
+    "analysis/stops.json": {
+      "bytes": 489
+    },
+    "analysis/stops.parquet": {
+      "bytes": 2463
+    },
+    "highlights/index.json": {
+      "bytes": 2786
+    },
+    "highlights/routes.json": {
+      "bytes": 981
+    },
+    "highlights/services.json": {
+      "bytes": 8491
+    },
+    "highlights/stops.json": {
+      "bytes": 46
+    },
+    "highlights/trips.json": {
+      "bytes": 687
+    },
+    "raw/calendar.parquet": {
+      "bytes": 10967
+    },
+    "raw/calendar_dates.parquet": {
+      "bytes": 3663
+    },
+    "raw/feed_info.parquet": {
+      "bytes": 4073
+    },
+    "raw/routes.parquet": {
+      "bytes": 29956
+    },
+    "raw/shapes.parquet": {
+      "bytes": 7269
+    },
+    "raw/stop_times.parquet": {
+      "bytes": 11672293
+    },
+    "raw/stops.parquet": {
+      "bytes": 403038
+    },
+    "raw/transfers.parquet": {
+      "bytes": 6188
+    },
+    "raw/trips.parquet": {
+      "bytes": 1058799
+    },
+    "report.json": {
+      "bytes": 18798
+    },
+    "views/trips/base.parquet": {
+      "bytes": 3849784
+    },
+    "views/trips/calendar.json": {
+      "bytes": 3735
+    },
+    "views/trips/day-routes.parquet": {
+      "bytes": 12779
+    },
+    "views/trips/index.json": {
+      "bytes": 9388
+    },
+    "views/trips/new.parquet": {
+      "bytes": 3891034
+    }
+  }
+}

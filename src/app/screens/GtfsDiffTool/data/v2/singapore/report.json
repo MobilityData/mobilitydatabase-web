@@ -1,0 +1,517 @@
+{
+  "schema": 4,
+  "dataset": "singapore",
+  "generated_at": "2026-12-14T14:30:39.256Z",
+  "metadata": {
+    "schema_version": "2.1.0-poc",
+    "generated_at": "2026-12-14T14:29:38.310Z",
+    "base_feed": {
+      "source": "base-singapore-20260630.zip"
+    },
+    "new_feed": {
+      "source": "new-singapore-20260724.zip"
+    },
+    "files": {
+      "base": [
+        "agency.txt",
+        "calendar.txt",
+        "calendar_dates.txt",
+        "routes.txt",
+        "shapes.txt",
+        "stop_times.txt",
+        "stops.txt",
+        "transfers.txt",
+        "trips.txt"
+      ],
+      "new": [
+        "agency.txt",
+        "calendar.txt",
+        "calendar_dates.txt",
+        "routes.txt",
+        "shapes.txt",
+        "stop_times.txt",
+        "stops.txt",
+        "transfers.txt",
+        "trips.txt"
+      ]
+    }
+  },
+  "files": [
+    {
+      "file": "agency.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 19,
+        "new": 19
+      },
+      "primary_key": [
+        "agency_id"
+      ],
+      "counts": {
+        "added": 0,
+        "deleted": 0,
+        "modified": 0,
+        "unchanged": 19
+      }
+    },
+    {
+      "file": "stops.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 6103,
+        "new": 6108
+      },
+      "primary_key": [
+        "stop_id"
+      ],
+      "counts": {
+        "added": 7,
+        "deleted": 2,
+        "modified": 223,
+        "unchanged": 5878
+      },
+      "raw_table": {
+        "file": "stops.txt",
+        "path": "raw/stops.parquet",
+        "rows": 6110,
+        "bytes": 152096,
+        "columns": [
+          "stop_id",
+          "stop_code",
+          "stop_name",
+          "stop_lat",
+          "stop_lon",
+          "location_type",
+          "parent_station"
+        ],
+        "counts": {
+          "added": 7,
+          "deleted": 2,
+          "modified": 223,
+          "id_only": 0,
+          "unchanged": 5878
+        },
+        "key_column": "stop_id",
+        "key_columns": [
+          "stop_id"
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
+      }
+    },
+    {
+      "file": "shapes.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 893,
+        "new": 895
+      },
+      "primary_key": [
+        "shape_id"
+      ],
+      "counts": {
+        "added": 6,
+        "deleted": 4,
+        "modified": 11,
+        "unchanged": 878
+      },
+      "raw_table": {
+        "file": "shapes.txt",
+        "path": "raw/shapes.parquet",
+        "rows": 2548,
+        "bytes": 32984,
+        "columns": [
+          "shape_id",
+          "shape_pt_lat",
+          "shape_pt_lon",
+          "shape_pt_sequence"
+        ],
+        "counts": {
+          "added": 624,
+          "deleted": 589,
+          "modified": 1335,
+          "id_only": 0,
+          "unchanged": 149571
+        },
+        "key_column": "shape_id",
+        "key_columns": [
+          "shape_id",
+          "shape_pt_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "seq"
+        ],
+        "unchanged_omitted": true
+      }
+    },
+    {
+      "file": "routes.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 642,
+        "new": 642
+      },
+      "primary_key": [
+        "route_id"
+      ],
+      "counts": {
+        "added": 1,
+        "deleted": 1,
+        "modified": 29,
+        "unchanged": 612
+      },
+      "raw_table": {
+        "file": "routes.txt",
+        "path": "raw/routes.parquet",
+        "rows": 643,
+        "bytes": 21462,
+        "columns": [
+          "route_id",
+          "agency_id",
+          "route_short_name",
+          "route_long_name",
+          "route_type",
+          "route_color",
+          "route_text_color"
+        ],
+        "counts": {
+          "added": 1,
+          "deleted": 1,
+          "modified": 29,
+          "id_only": 0,
+          "unchanged": 612
+        },
+        "key_column": "route_id",
+        "key_columns": [
+          "route_id"
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
+      }
+    },
+    {
+      "file": "trips.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 115058,
+        "new": 115254
+      },
+      "primary_key": [
+        "trip_id"
+      ],
+      "counts": {
+        "added": 1381,
+        "deleted": 1185,
+        "modified": 3034,
+        "unchanged": 110839
+      },
+      "id_only": 0,
+      "raw_table": {
+        "file": "trips.txt",
+        "path": "raw/trips.parquet",
+        "rows": 116439,
+        "bytes": 1005199,
+        "columns": [
+          "route_id",
+          "service_id",
+          "trip_id",
+          "trip_headsign",
+          "direction_id",
+          "shape_id"
+        ],
+        "counts": {
+          "added": 1381,
+          "deleted": 1185,
+          "modified": 1394,
+          "id_only": 105,
+          "unchanged": 112374
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id"
+        ]
+      },
+      "trip_matching": {
+        "mapped": 113873,
+        "renamed": 1493,
+        "base_trips": 115058,
+        "new_trips": 115254
+      }
+    },
+    {
+      "file": "stop_times.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "part_of": "trips.txt",
+      "raw_table": {
+        "file": "stop_times.txt",
+        "path": "raw/stop_times.parquet",
+        "rows": 3976054,
+        "bytes": 34934298,
+        "columns": [
+          "trip_id",
+          "arrival_time",
+          "departure_time",
+          "stop_id",
+          "stop_sequence",
+          "stop_headsign",
+          "drop_off_type",
+          "pickup_type"
+        ],
+        "counts": {
+          "added": 17520,
+          "deleted": 13320,
+          "modified": 48468,
+          "id_only": 186,
+          "unchanged": 3896560
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id",
+          "stop_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id",
+          "seq"
+        ]
+      }
+    },
+    {
+      "file": "calendar.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "raw_table": {
+        "file": "calendar.txt",
+        "path": "raw/calendar.parquet",
+        "rows": 22,
+        "bytes": 4294,
+        "columns": [
+          "service_id",
+          "start_date",
+          "end_date",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "counts": {
+          "added": 0,
+          "deleted": 0,
+          "modified": 0,
+          "id_only": 0,
+          "unchanged": 22
+        },
+        "key_column": "service_id",
+        "key_columns": [
+          "service_id"
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
+      }
+    },
+    {
+      "file": "calendar_dates.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "raw_table": {
+        "file": "calendar_dates.txt",
+        "path": "raw/calendar_dates.parquet",
+        "rows": 65,
+        "bytes": 2707,
+        "columns": [
+          "service_id",
+          "date",
+          "exception_type"
+        ],
+        "counts": {
+          "added": 0,
+          "deleted": 0,
+          "modified": 0,
+          "id_only": 0,
+          "unchanged": 65
+        },
+        "key_column": "service_id",
+        "key_columns": [
+          "service_id",
+          "date"
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
+      }
+    },
+    {
+      "file": "transfers.txt",
+      "present": {
+        "base": true,
+        "new": true
+      },
+      "total": {
+        "base": 68,
+        "new": 62
+      },
+      "primary_key": [
+        "from_stop_id",
+        "to_stop_id",
+        "from_route_id",
+        "to_route_id",
+        "from_trip_id",
+        "to_trip_id"
+      ],
+      "counts": {
+        "added": 0,
+        "deleted": 6,
+        "modified": 0,
+        "unchanged": 62
+      },
+      "raw_table": {
+        "file": "transfers.txt",
+        "path": "raw/transfers.parquet",
+        "rows": 6,
+        "bytes": 1873,
+        "columns": [
+          "from_stop_id",
+          "to_stop_id",
+          "transfer_type"
+        ],
+        "counts": {
+          "added": 0,
+          "deleted": 6,
+          "modified": 0,
+          "id_only": 0,
+          "unchanged": 62
+        },
+        "key_column": "from_stop_id",
+        "key_columns": [
+          "from_stop_id",
+          "to_stop_id",
+          "from_route_id",
+          "to_route_id",
+          "from_trip_id",
+          "to_trip_id"
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
+      }
+    }
+  ],
+  "analyses": {
+    "stops": {
+      "file": "analysis/stops.json",
+      "counts": {
+        "added": 7,
+        "deleted": 2,
+        "modified": 223,
+        "unchanged": 5878
+      }
+    },
+    "routes": {
+      "file": "analysis/routes.json",
+      "counts": {
+        "added": 1,
+        "deleted": 1,
+        "modified": 39,
+        "unchanged": 602
+      }
+    },
+    "services": {
+      "file": "analysis/services.json",
+      "counts": {
+        "added": 0,
+        "deleted": 0,
+        "modified": 0,
+        "unchanged": 22
+      }
+    }
+  },
+  "feeds": {
+    "base": {
+      "file": "base-singapore-20260630.zip"
+    },
+    "new": {
+      "file": "new-singapore-20260724.zip"
+    }
+  },
+  "highlights": {
+    "counts": {
+      "error": 3,
+      "warning": 4,
+      "success": 0,
+      "info": 1
+    },
+    "total": 8,
+    "top": [
+      {
+        "key": "stops:served_removed",
+        "rank": 1,
+        "section": "stops",
+        "severity": "error",
+        "title": "2 stops removed that routes served",
+        "detail": "In the original feed at least one trip stopped there."
+      },
+      {
+        "key": "routes:routes_removed",
+        "rank": 2,
+        "section": "routes",
+        "severity": "error",
+        "title": "1 route removed",
+        "detail": "In routes.txt or served by trips in the original feed only."
+      },
+      {
+        "key": "routes:rerouted",
+        "rank": 3,
+        "section": "routes",
+        "severity": "error",
+        "title": "10 routes re-routed",
+        "detail": "Paths moved by up to 7.4 km."
+      },
+      {
+        "key": "trips:less_frequent",
+        "rank": 4,
+        "section": "trips",
+        "severity": "warning",
+        "title": "Route 18: 10 → 7 trips an hour at 3 pm on weekdays",
+        "detail": "Fewer trips in an hour the route still runs."
+      },
+      {
+        "key": "routes:stops_dropped",
+        "rank": 5,
+        "section": "routes",
+        "severity": "warning",
+        "title": "10 routes stop serving some of their stops",
+        "detail": "Up to 2 stops on one route."
+      }
+    ]
+  }
+}
