@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "boston",
-  "generated_at": "2026-12-14T14:26:45.587Z",
+  "generated_at": "2026-12-14T17:30:59.766Z",
   "metadata": {
     "schema_version": "2.1.0-poc",
     "generated_at": "2026-12-14T14:26:20.793Z",
@@ -825,53 +825,13 @@
   },
   "highlights": {
     "counts": {
-      "error": 2,
-      "warning": 6,
+      "error": 0,
+      "warning": 0,
       "success": 0,
-      "info": 1
+      "info": 0
     },
-    "total": 9,
-    "top": [
-      {
-        "key": "routes:routes_removed",
-        "rank": 1,
-        "section": "routes",
-        "severity": "error",
-        "title": "1 route removed",
-        "detail": "In routes.txt or served by trips in the original feed only."
-      },
-      {
-        "key": "routes:rerouted",
-        "rank": 2,
-        "section": "routes",
-        "severity": "error",
-        "title": "2 routes re-routed",
-        "detail": "Paths moved by up to 68.1 km."
-      },
-      {
-        "key": "services:fewer_days",
-        "rank": 3,
-        "section": "services",
-        "severity": "warning",
-        "title": "76 services run on fewer days",
-        "detail": "Up to 23 days fewer for one service."
-      },
-      {
-        "key": "services:weekday_dropped",
-        "rank": 4,
-        "section": "services",
-        "severity": "warning",
-        "title": "1 service no longer run on some weekdays",
-        "detail": "A weekday changed from 1 to 0 in calendar.txt."
-      },
-      {
-        "key": "services:extra_dates_removed",
-        "rank": 5,
-        "section": "services",
-        "severity": "warning",
-        "title": "Extra service removed on 3 dates",
-        "detail": "calendar_dates.txt rows with exception_type 1 removed."
-      }
-    ]
-  }
+    "total": 0,
+    "top": []
+  },
+  "highlights_generator": "real"
 }

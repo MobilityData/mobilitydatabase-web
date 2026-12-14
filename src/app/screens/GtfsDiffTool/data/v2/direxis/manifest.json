@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "direxis",
   "label": "direxis · mdb-2775",
-  "generated_at": "2026-11-20T12:46:01.661Z",
+  "generated_at": "2026-12-14T17:30:13.672Z",
   "feeds": {
     "base": {
       "file": "base-mdb-2775-202608070145.zip"
@@ -19,7 +19,7 @@
       "bytes": 11099
     },
     "analysis/services.json": {
-      "bytes": 8432
+      "bytes": 11527
     },
     "analysis/shapes.parquet": {
       "bytes": 62435
@@ -31,19 +31,22 @@
       "bytes": 4388
     },
     "highlights/index.json": {
-      "bytes": 2932
+      "bytes": 1559
+    },
+    "highlights/real.json": {
+      "bytes": 26683
     },
     "highlights/routes.json": {
-      "bytes": 2659
+      "bytes": 2093
     },
     "highlights/services.json": {
-      "bytes": 1163
+      "bytes": 68
     },
     "highlights/stops.json": {
-      "bytes": 25122
+      "bytes": 3566
     },
     "highlights/trips.json": {
-      "bytes": 1367
+      "bytes": 65
     },
     "raw/calendar.parquet": {
       "bytes": 6733
@@ -67,7 +70,7 @@
       "bytes": 19339
     },
     "report.json": {
-      "bytes": 10126
+      "bytes": 10127
     },
     "views/trips/base.parquet": {
       "bytes": 36748

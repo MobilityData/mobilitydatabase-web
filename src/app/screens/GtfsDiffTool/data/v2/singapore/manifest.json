@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "singapore",
   "label": "singapore",
-  "generated_at": "2026-12-14T14:30:39.258Z",
+  "generated_at": "2026-12-14T17:30:44.919Z",
   "feeds": {
     "base": {
       "file": "base-singapore-20260630.zip"
@@ -31,19 +31,22 @@
       "bytes": 3053
     },
     "highlights/index.json": {
-      "bytes": 2445
+      "bytes": 1210
+    },
+    "highlights/real.json": {
+      "bytes": 7165
     },
     "highlights/routes.json": {
-      "bytes": 2793
+      "bytes": 931
     },
     "highlights/services.json": {
-      "bytes": 337
+      "bytes": 68
     },
     "highlights/stops.json": {
-      "bytes": 333
+      "bytes": 988
     },
     "highlights/trips.json": {
-      "bytes": 1448
+      "bytes": 65
     },
     "raw/calendar.parquet": {
       "bytes": 4294
@@ -70,7 +73,7 @@
       "bytes": 1005199
     },
     "report.json": {
-      "bytes": 11143
+      "bytes": 10820
     },
     "views/trips/base.parquet": {
       "bytes": 8472383

@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "mbta-pathways-demo",
-  "generated_at": "2026-11-20T12:46:15.269Z",
+  "generated_at": "2026-12-14T17:31:48.755Z",
   "feeds": {
     "base": {
       "file": "base.zip",
@@ -232,21 +232,12 @@
   "highlights": {
     "counts": {
       "error": 0,
-      "warning": 1,
+      "warning": 0,
       "success": 0,
       "info": 0
     },
-    "total": 1,
-    "top": [
-      {
-        "key": "stops:new_unserved",
-        "rank": 1,
-        "section": "stops",
-        "severity": "warning",
-        "title": "2 new stops no trip serves",
-        "detail": "Added to stops.txt, but no stop_times row uses them."
-      }
-    ]
+    "total": 0,
+    "top": []
   },
   "metadata": {
     "schema_version": "2.1.0-poc",
@@ -271,5 +262,6 @@
         "stops.txt"
       ]
     }
-  }
+  },
+  "highlights_generator": "real"
 }

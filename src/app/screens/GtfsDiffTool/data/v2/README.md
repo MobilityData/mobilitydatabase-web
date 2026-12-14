@@ -40,6 +40,28 @@ layout needs no other change.
 
 3. Reload `/gtfs-diff-tool-v2`.
 
+### Real highlights
+
+`--highlights real` replaces this app's highlights with the GTFS Diff
+engine's notable highlights
+([gtfs-diff-engine `docs/highlights.md`](https://github.com/MobilityData/gtfs-diff-engine/blob/main/docs/highlights.md):
+`service_periods_do_not_overlap`, `service_day_without_trips`,
+`stop_removed`, `stop_added`, `stop_order_changed`, `stop_moved`,
+`shape_moved`, `fare_changed`, `feature_added`, `feature_removed`),
+computed by `scripts/generate-gtfs-real-highlights.mjs` from the built
+folder (one module per group in `scripts/lib/real-highlights/`). It writes
+the engine's `highlights` object to `highlights/real.json` and the same
+items as the app's highlights files (one highlight per code; fares go to
+`fares_v1` / `fares_v2`, features to `meta`), marked `generator: 'real'`,
+so every page shows them unchanged. report.json says
+`highlights_generator: 'real'`. `--as-of YYYY-MM-DD` sets the first date
+`service_day_without_trips` checks (default today).
+
+Switching a built folder between the two needs only
+`--only highlights,report` (with or without `--highlights real`): the entity
+step's own highlights files are kept in `.build/entity-highlights/` while
+real ones replace them.
+
 ## What gets written
 
 Every path below comes from one module, `lib/diff-layout.ts`

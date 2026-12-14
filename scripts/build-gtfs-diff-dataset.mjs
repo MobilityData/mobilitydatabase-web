@@ -52,6 +52,12 @@
  * Options:
  *   --only entity,trips,calendar,pathways,highlights,report   build a subset
  *   --keep-names                   trust the base/new file name prefixes over dates
+ *   --highlights real              the GTFS Diff engine's notable highlights
+ *                                  (generate-gtfs-real-highlights.mjs, codes of
+ *                                  gtfs-diff-engine docs/highlights.md) instead
+ *                                  of this app's own (the default)
+ *   --as-of YYYY-MM-DD             with --highlights real: first date checked
+ *                                  for service_day_without_trips (default today)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -61,6 +67,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync, strFromU8 } from 'fflate';
 import { markStartup, setTimingStep, timed, timer } from './lib/timings.mjs';
+import { ENTITY_BACKUP_DIR, restoreEntityHighlights } from './lib/real-highlights/entity-backup.mjs';
 import './lib/ts-resolve.mjs';
 import {
   ANALYSIS_FILES,
@@ -110,6 +117,8 @@ const STEP_OUTPUTS = {
     highlightsFilePath('stops'),
     highlightsFilePath('routes'),
     highlightsFilePath('services'),
+    // Their copies while real highlights replace them (lib/real-highlights/entity-backup.mjs).
+    ENTITY_BACKUP_DIR,
     // Older layouts: the analyses in maps/ and calendar/ (a hand-made
     // maps/routes-overview.pmtiles is moved to views/ first, see
     // LEGACY_KEEP_OUTPUTS), the file entries before report.json held them,
@@ -153,6 +162,12 @@ const STEP_OUTPUTS = {
   highlights: [
     HIGHLIGHTS_INDEX_FILE,
     highlightsFilePath('trips'),
+    // --highlights real only: the engine's highlights object and the
+    // sections only real highlights have.
+    'highlights/real.json',
+    highlightsFilePath('fares_v1'),
+    highlightsFilePath('fares_v2'),
+    highlightsFilePath('meta'),
     // Older layouts.
     'highlights.json',
     'trips-highlights.json',
@@ -287,6 +302,7 @@ function writeReport(dir, feeds) {
   const servicesFile = base.analyses?.services?.file;
   const services = servicesFile ? read(servicesFile) : null;
   const pathways = read(ANALYSIS_FILES.pathways);
+  const index = read(HIGHLIGHTS_INDEX_FILE);
   endRead();
   const endBuild = timer('report: feeds, pathways and highlights');
   const { pathways: _stale, ...analyses } = base.analyses ?? {};
@@ -302,7 +318,9 @@ function writeReport(dir, feeds) {
     },
     // The global ranking's top few (scripts/generate-gtfs-highlights.mjs);
     // older diffs without it fall back to the services analysis's highlights.
-    highlights: highlightsTop(read(HIGHLIGHTS_INDEX_FILE)) ?? reportHighlights(services),
+    highlights: highlightsTop(index) ?? reportHighlights(services),
+    // 'real' when built with --highlights real (the engine's highlights).
+    ...(index?.generator ? { highlights_generator: index.generator } : {}),
   };
   endBuild();
   timed(`write ${REPORT_FILE}`, () => writeFileSync(join(dir, REPORT_FILE), JSON.stringify(report, null, 2)), () => ({
@@ -315,10 +333,12 @@ function writeReport(dir, feeds) {
 }
 
 function parseArgs(argv) {
-  const opts = { only: ALL_STEPS, keepNames: false, target: null };
+  const opts = { only: ALL_STEPS, keepNames: false, highlights: 'default', asOf: null, target: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--only') opts.only = argv[++i].split(',');
     else if (argv[i] === '--keep-names') opts.keepNames = true;
+    else if (argv[i] === '--highlights') opts.highlights = argv[++i];
+    else if (argv[i] === '--as-of') opts.asOf = argv[++i];
     else opts.target = argv[i];
   }
   return opts;
@@ -401,9 +421,10 @@ function run(script, args) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.target) {
-    console.error('Usage: node scripts/build-gtfs-diff-dataset.mjs <folder | path> [--only entity,trips,calendar,pathways,highlights,report] [--keep-names]');
+    console.error('Usage: node scripts/build-gtfs-diff-dataset.mjs <folder | path> [--only entity,trips,calendar,pathways,highlights,report] [--keep-names] [--highlights real] [--as-of YYYY-MM-DD]');
     process.exit(1);
   }
+  if (!['default', 'real'].includes(opts.highlights)) throw new Error(`--highlights must be real (or left out), not ${opts.highlights}`);
   const dir = existsSync(opts.target) && statSync(opts.target).isDirectory() ? resolve(opts.target) : join(DATA_DIR, opts.target);
   if (!existsSync(dir)) throw new Error(`No such dataset folder: ${dir}`);
   markStartup();
@@ -413,7 +434,7 @@ function main() {
   if (zips.length !== 2) throw new Error(`Expected exactly 2 zips in ${dir}, found ${zips.length}`);
 
   const feeds = orderFeeds(zips, opts.keepNames);
-  console.log(`Dataset ${basename(dir)}\n  base: ${feeds.base.name} (${feeds.base.date ?? 'no date'})\n  new:  ${feeds.new.name} (${feeds.new.date ?? 'no date'})\n  ${feeds.note}`);
+  console.log(`Dataset ${basename(dir)}${opts.highlights === 'real' ? ' (real highlights)' : ''}\n  base: ${feeds.base.name} (${feeds.base.date ?? 'no date'})\n  new:  ${feeds.new.name} (${feeds.new.date ?? 'no date'})\n  ${feeds.note}`);
 
   const out = (f) => join(dir, f);
   const steps = opts.only.filter((s) => ALL_STEPS.includes(s));
@@ -428,7 +449,13 @@ function main() {
     if (step === 'entity') run('generate-gtfs-entity-diff.mjs', [feeds.base.path, feeds.new.path, out(REPORT_FILE)]);
     if (step === 'trips') run('generate-gtfs-trips-diff.mjs', [feeds.base.path, feeds.new.path, dir]);
     if (step === 'calendar') run('generate-gtfs-trips-calendar.mjs', [dir]);
-    if (step === 'highlights') run('generate-gtfs-highlights.mjs', [dir]);
+    if (step === 'highlights' && opts.highlights === 'real')
+      run('generate-gtfs-real-highlights.mjs', [dir, ...(opts.asOf ? ['--as-of', opts.asOf] : [])]);
+    if (step === 'highlights' && opts.highlights === 'default') {
+      // Back from real highlights: the entity step's section files return.
+      restoreEntityHighlights(dir);
+      run('generate-gtfs-highlights.mjs', [dir]);
+    }
     if (step === 'report') {
       writeReport(dir, feeds);
       endStep();

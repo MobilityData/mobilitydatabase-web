@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "mbta",
   "label": "mbta · mdb-437",
-  "generated_at": "2026-11-20T12:47:16.620Z",
+  "generated_at": "2026-12-14T17:30:38.060Z",
   "feeds": {
     "base": {
       "file": "base-mdb-437-202608010022.zip",
@@ -42,19 +42,22 @@
       "bytes": 14815
     },
     "highlights/index.json": {
-      "bytes": 6603
+      "bytes": 2433
+    },
+    "highlights/real.json": {
+      "bytes": 45629
     },
     "highlights/routes.json": {
-      "bytes": 10303
+      "bytes": 485
     },
     "highlights/services.json": {
-      "bytes": 17665
+      "bytes": 530
     },
     "highlights/stops.json": {
-      "bytes": 7150
+      "bytes": 9615
     },
     "highlights/trips.json": {
-      "bytes": 10509
+      "bytes": 467
     },
     "raw/areas.parquet": {
       "bytes": 2531
@@ -102,7 +105,7 @@
       "bytes": 1891137
     },
     "report.json": {
-      "bytes": 23565
+      "bytes": 23924
     },
     "views/routes-overview.pmtiles": {
       "bytes": 1285388

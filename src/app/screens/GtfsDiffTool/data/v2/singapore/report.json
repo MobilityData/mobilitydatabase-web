@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "singapore",
-  "generated_at": "2026-12-14T14:30:39.256Z",
+  "generated_at": "2026-12-14T17:30:44.916Z",
   "metadata": {
     "schema_version": "2.1.0-poc",
     "generated_at": "2026-12-14T14:29:38.310Z",
@@ -465,53 +465,38 @@
   },
   "highlights": {
     "counts": {
-      "error": 3,
-      "warning": 4,
+      "error": 0,
+      "warning": 2,
       "success": 0,
       "info": 1
     },
-    "total": 8,
+    "total": 3,
     "top": [
       {
-        "key": "stops:served_removed",
+        "key": "stops:stop_moved",
         "rank": 1,
         "section": "stops",
-        "severity": "error",
-        "title": "2 stops removed that routes served",
-        "detail": "In the original feed at least one trip stopped there."
+        "severity": "warning",
+        "title": "3 stops moved 50 m or more",
+        "detail": "Stop CC15 (Bishan) moved 52 m. (and 2 mores)"
       },
       {
-        "key": "routes:routes_removed",
+        "key": "routes:shape_moved",
         "rank": 2,
         "section": "routes",
-        "severity": "error",
-        "title": "1 route removed",
-        "detail": "In routes.txt or served by trips in the original feed only."
+        "severity": "warning",
+        "title": "11 shapes moved 50 m or more",
+        "detail": "Shape SB_243G_0 of route 243G moved: its line is up to 251 m from the other feed's. (and 10 mores)"
       },
       {
-        "key": "routes:rerouted",
+        "key": "stops:stop_added",
         "rank": 3,
-        "section": "routes",
-        "severity": "error",
-        "title": "10 routes re-routed",
-        "detail": "Paths moved by up to 7.4 km."
-      },
-      {
-        "key": "trips:less_frequent",
-        "rank": 4,
-        "section": "trips",
-        "severity": "warning",
-        "title": "Route 18: 10 → 7 trips an hour at 3 pm on weekdays",
-        "detail": "Fewer trips in an hour the route still runs."
-      },
-      {
-        "key": "routes:stops_dropped",
-        "rank": 5,
-        "section": "routes",
-        "severity": "warning",
-        "title": "10 routes stop serving some of their stops",
-        "detail": "Up to 2 stops on one route."
+        "section": "stops",
+        "severity": "info",
+        "title": "5 stops added with no removed stop within 100 m",
+        "detail": "Stop CC30 (Keppel) was added, with no removed stop within 100 m that it replaces. Served by route CC (1,274 trips). (and 4 mores)"
       }
     ]
-  }
+  },
+  "highlights_generator": "real"
 }

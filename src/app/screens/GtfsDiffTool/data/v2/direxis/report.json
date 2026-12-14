@@ -406,7 +406,7 @@
   },
   "schema": 4,
   "dataset": "direxis",
-  "generated_at": "2026-11-20T12:46:01.659Z",
+  "generated_at": "2026-12-14T17:30:13.670Z",
   "feeds": {
     "base": {
       "file": "base-mdb-2775-202608070145.zip"
@@ -417,53 +417,46 @@
   },
   "highlights": {
     "counts": {
-      "error": 3,
-      "warning": 6,
+      "error": 1,
+      "warning": 2,
       "success": 0,
       "info": 1
     },
-    "total": 10,
+    "total": 4,
     "top": [
       {
-        "key": "stops:served_removed",
+        "key": "stops:stop_removed",
         "rank": 1,
         "section": "stops",
         "severity": "error",
-        "title": "11 stops removed that routes served",
-        "detail": "In the original feed at least one trip stopped there."
+        "title": "6 stops removed with no new stop within 100 m",
+        "detail": "Stop 201430 (Panadella - Pirineu) was removed, with no new stop within 100 m to replace it. (and 5 mores)"
       },
       {
-        "key": "routes:routes_removed",
+        "key": "stops:stop_moved",
         "rank": 2,
-        "section": "routes",
-        "severity": "error",
-        "title": "1 route removed",
-        "detail": "In routes.txt or served by trips in the original feed only."
+        "section": "stops",
+        "severity": "warning",
+        "title": "9 stops moved 50 m or more",
+        "detail": "Stop 22232 (Pla del Bon Aire) moved 140 m. (and 8 mores)"
       },
       {
-        "key": "routes:rerouted",
+        "key": "routes:shape_moved",
         "rank": 3,
         "section": "routes",
-        "severity": "error",
-        "title": "15 routes re-routed",
-        "detail": "Paths moved by up to 7.9 km."
+        "severity": "warning",
+        "title": "30 shapes moved 50 m or more",
+        "detail": "Shape M5A-S-VACA-03_SHP of route M5A moved: its line is up to 4619 m from the other feed's. (and 29 mores)"
       },
       {
-        "key": "trips:boarding_restricted",
+        "key": "stops:stop_added",
         "rank": 4,
-        "section": "trips",
-        "severity": "warning",
-        "title": "630 stop times stop allowing boarding or alighting",
-        "detail": "345 pickups and 285 drop-offs changed from regular to 1 (not available)."
-      },
-      {
-        "key": "routes:stops_dropped",
-        "rank": 5,
-        "section": "routes",
-        "severity": "warning",
-        "title": "6 routes stop serving some of their stops",
-        "detail": "Up to 9 stops on one route."
+        "section": "stops",
+        "severity": "info",
+        "title": "26 stops added with no removed stop within 100 m",
+        "detail": "Stop 201618 (Ajuntament - Gaudí) was added, with no removed stop within 100 m that it replaces. Served by route CS2 (40 trips). (and 25 mores)"
       }
     ]
-  }
+  },
+  "highlights_generator": "real"
 }

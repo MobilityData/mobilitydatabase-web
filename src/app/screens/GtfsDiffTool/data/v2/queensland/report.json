@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "queensland",
-  "generated_at": "2026-12-14T14:28:15.941Z",
+  "generated_at": "2026-12-14T17:30:37.687Z",
   "metadata": {
     "schema_version": "2.1.0-poc",
     "generated_at": "2026-12-14T14:27:09.065Z",
@@ -464,53 +464,30 @@
   },
   "highlights": {
     "counts": {
-      "error": 3,
-      "warning": 11,
+      "error": 1,
+      "warning": 0,
       "success": 0,
       "info": 1
     },
-    "total": 15,
+    "total": 2,
     "top": [
       {
-        "key": "routes:stops_dropped",
+        "key": "stops:stop_removed",
         "rank": 1,
-        "section": "routes",
-        "severity": "error",
-        "title": "9 routes stop serving some of their stops",
-        "detail": "Up to 43 stops on one route."
-      },
-      {
-        "key": "stops:served_removed",
-        "rank": 2,
         "section": "stops",
         "severity": "error",
-        "title": "4 stops removed that routes served",
-        "detail": "In the original feed at least one trip stopped there."
+        "title": "4 stops removed with no new stop within 100 m",
+        "detail": "Stop 300018 (DNU Burleigh Heads station, stop B) was removed, with no new stop within 100 m to replace it. (and 3 mores)"
       },
       {
-        "key": "routes:routes_removed",
-        "rank": 3,
-        "section": "routes",
-        "severity": "error",
-        "title": "1 route removed",
-        "detail": "In routes.txt or served by trips in the original feed only."
-      },
-      {
-        "key": "routes:rerouted",
-        "rank": 4,
-        "section": "routes",
-        "severity": "warning",
-        "title": "26 routes re-routed",
-        "detail": "Paths moved by up to 3.9 km."
-      },
-      {
-        "key": "trips:route_cut",
-        "rank": 5,
-        "section": "trips",
-        "severity": "warning",
-        "title": "Route S744 loses 50% of its trips",
-        "detail": "14 → 7 trips across all service days. 23 other routes also lose 20% or more."
+        "key": "stops:stop_added",
+        "rank": 2,
+        "section": "stops",
+        "severity": "info",
+        "title": "1 stop added with no removed stop within 100 m",
+        "detail": "Stop 301585 (David Low Way at Coolum Beach) was added, with no removed stop within 100 m that it replaces. Served by route 620 (24 trips)."
       }
     ]
-  }
+  },
+  "highlights_generator": "real"
 }

@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "mbta",
-  "generated_at": "2026-11-20T12:47:16.618Z",
+  "generated_at": "2026-12-14T17:30:38.058Z",
   "feeds": {
     "base": {
       "file": "base-mdb-437-202608010022.zip",
@@ -926,52 +926,52 @@
   },
   "highlights": {
     "counts": {
-      "error": 8,
-      "warning": 16,
+      "error": 2,
+      "warning": 3,
       "success": 0,
       "info": 1
     },
-    "total": 25,
+    "total": 6,
     "top": [
       {
-        "key": "trips:routes_dropped",
+        "key": "services:service_periods_do_not_overlap",
         "rank": 1,
-        "section": "trips",
+        "section": "services",
         "severity": "error",
-        "title": "7 routes lose all their trips",
-        "detail": "Boat-F8, Green Line B Shuttle, Green Line C Shuttle and 4 more: 4,462 trips in the original feed, none in the new one."
+        "title": "The feeds share no day of service",
+        "detail": "The feeds have no day of service in common: the old feed runs from Jul 24, 2026 to Sep 5, 2026, the new one from Oct 12, 2026 to Dec 12, 2026, with 36 days without service between them."
       },
       {
-        "key": "stops:served_removed",
+        "key": "stops:stop_removed",
         "rank": 2,
         "section": "stops",
         "severity": "error",
-        "title": "40 stops removed that routes served",
-        "detail": "In the original feed at least one trip stopped there."
+        "title": "44 stops removed with no new stop within 100 m",
+        "detail": "Stop 2610 (Washington St @ Washington Terr) was removed, with no new stop within 100 m to replace it. (and 43 mores)"
       },
       {
-        "key": "routes:stops_dropped",
+        "key": "trips:stop_order_changed",
         "rank": 3,
-        "section": "routes",
-        "severity": "error",
-        "title": "20 routes stop serving some of their stops",
-        "detail": "Up to 39 stops on one route."
-      },
-      {
-        "key": "routes:routes_removed",
-        "rank": 4,
-        "section": "routes",
-        "severity": "error",
-        "title": "6 routes removed",
-        "detail": "In routes.txt or served by trips in the original feed only."
-      },
-      {
-        "key": "trips:boarding_restricted",
-        "rank": 5,
         "section": "trips",
-        "severity": "error",
-        "title": "885 stop times stop allowing boarding or alighting",
-        "detail": "271 pickups and 614 drop-offs changed from regular to 1 (not available)."
+        "severity": "warning",
+        "title": "Trips call at stops in another order on 1 route",
+        "detail": "On route 70, 1 trip now calls at Carter St opp Waltham Station (88333) after Main St @ Liberty St (88332) instead of after Elm St @ Main St (883321)."
+      },
+      {
+        "key": "stops:stop_moved",
+        "rank": 4,
+        "section": "stops",
+        "severity": "warning",
+        "title": "33 stops moved 50 m or more",
+        "detail": "Stop 15048 (150 Captains Row) moved 164 m. (and 32 mores)"
+      },
+      {
+        "key": "routes:shape_moved",
+        "rank": 5,
+        "section": "routes",
+        "severity": "warning",
+        "title": "2 shapes moved 50 m or more",
+        "detail": "Shape HarvardToSouthStationExp-S of route Red Line Shuttle moved: its line is up to 167 m from the other feed's. (and 1 more)"
       }
     ]
   },
@@ -1054,5 +1054,6 @@
         "trips_properties_definitions.txt"
       ]
     }
-  }
+  },
+  "highlights_generator": "real"
 }

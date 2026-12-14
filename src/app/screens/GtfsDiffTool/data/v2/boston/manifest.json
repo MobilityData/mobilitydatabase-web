@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "boston",
   "label": "boston",
-  "generated_at": "2026-12-14T14:26:45.589Z",
+  "generated_at": "2026-12-14T17:30:59.769Z",
   "feeds": {
     "base": {
       "file": "boston-1.zip",
@@ -42,19 +42,22 @@
       "bytes": 2463
     },
     "highlights/index.json": {
-      "bytes": 2786
+      "bytes": 328
+    },
+    "highlights/real.json": {
+      "bytes": 138
     },
     "highlights/routes.json": {
-      "bytes": 981
+      "bytes": 66
     },
     "highlights/services.json": {
-      "bytes": 8491
+      "bytes": 68
     },
     "highlights/stops.json": {
-      "bytes": 46
+      "bytes": 65
     },
     "highlights/trips.json": {
-      "bytes": 687
+      "bytes": 65
     },
     "raw/calendar.parquet": {
       "bytes": 10967
@@ -84,7 +87,7 @@
       "bytes": 1058799
     },
     "report.json": {
-      "bytes": 18798
+      "bytes": 17576
     },
     "views/trips/base.parquet": {
       "bytes": 3849784
