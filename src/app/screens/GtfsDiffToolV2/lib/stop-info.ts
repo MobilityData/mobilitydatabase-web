@@ -39,7 +39,7 @@ const text = (v: unknown): string =>
 
 /** Every stop's name: the new feed's, else the base one's. */
 export function stopNamesSql(rawView: string): string {
-  return `SELECT trip_key AS stop_id, COLUMNS('^[bn]_stop_name$') FROM ${view(rawView)}`;
+  return `SELECT key AS stop_id, COLUMNS('^[bn]_stop_name$') FROM ${view(rawView)}`;
 }
 
 /** stop_id -> name from the rows of stopNamesSql. */
@@ -65,9 +65,9 @@ export function stopInfoSql(
   analysisView: string | null,
 ): string {
   const moved = analysisView
-    ? `LEFT JOIN (SELECT stop_id AS moved_id, moved_m FROM ${view(analysisView)}) a ON a.moved_id = r.trip_key`
+    ? `LEFT JOIN (SELECT stop_id AS moved_id, moved_m FROM ${view(analysisView)}) a ON a.moved_id = r.key`
     : '';
-  return `SELECT r.trip_key AS stop_id, r.action, ${analysisView ? 'a.moved_m' : 'NULL::DOUBLE AS moved_m'},
+  return `SELECT r.key AS stop_id, r.action, ${analysisView ? 'a.moved_m' : 'NULL::DOUBLE AS moved_m'},
     COLUMNS('^[bn]_stop_(name|lat|lon)$') FROM ${view(rawView)} r ${moved}`;
 }
 
@@ -119,7 +119,7 @@ export function stopRowsQuery(
   ids: string[],
 ): { sql: string; params: unknown[] } {
   return {
-    sql: `SELECT * FROM ${view(rawView)} WHERE list_contains(string_split(?, chr(31)), trip_key)`,
+    sql: `SELECT * FROM ${view(rawView)} WHERE list_contains(string_split(?, chr(31)), key)`,
     params: [ids.join('\u001f')],
   };
 }

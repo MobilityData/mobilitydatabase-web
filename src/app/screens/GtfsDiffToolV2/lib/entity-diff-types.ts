@@ -67,21 +67,26 @@ export interface RawTable {
   counts: Record<RawAction, number>;
   /**
    * Set when unchanged rows are counted but not stored: every file but the
-   * trip files (trips.txt, stop_times.txt, frequencies.txt).
+   * trip files and the lookup files (stops, routes, calendar,
+   * calendar_dates).
    */
   unchanged_omitted?: boolean;
   /**
-   * GTFS column whose value the table's trip_key holds: stop_id for
-   * stops.txt, service_id for calendar_dates.txt. Absent: trip_id (shape_id
-   * for shapes.txt).
+   * The GTFS column whose value the table's key column holds: stop_id for
+   * stops.txt, service_id for calendar_dates.txt, trip_id for the trip
+   * files, shape_id for shapes.txt. Absent for a file without a key
+   * (feed_info.txt).
    */
   key_column?: string;
+  /** The file's primary key; key_column is its first column. */
+  key_columns: string[];
   /**
-   * Primary key of a keyed file (stops.txt, stop_areas.txt, …); key_column
-   * is its first column. Empty for feed_info.txt. Absent: a trip file or
-   * shapes.txt.
+   * Columns besides the shared ones (action, key, base_key, new_key,
+   * base_line, new_line, changed): route_id, service_id, direction_id in
+   * the trip files, seq in stop_times.txt and shapes.txt, route_id in
+   * shapes.txt. Empty for every other file.
    */
-  key_columns?: string[];
+  extra_columns: Array<'route_id' | 'service_id' | 'direction_id' | 'seq'>;
   /** Columns only the new feed has. */
   columns_added?: string[];
   /** Columns only the base feed has. */
@@ -191,18 +196,17 @@ export interface CalendarDiff {
   /** The routes table (raw/routes.parquet); absent when there is none. */
   route_info_file?: string;
   /**
-   * The analysis: services (one row each) and service-day changes (one row
-   * per service changed on a date), queried with DuckDB-WASM
-   * (scripts/lib/calendar-tables.mjs, lib/calendar-query).
-   */
-  tables: { services: MapTable; days: MapTable };
-  /**
-   * The services' rows: the calendar.txt and calendar_dates.txt raw tables
-   * (raw/calendar.parquet, raw/calendar_dates.parquet), null when neither
-   * feed has the file. Absent in older builds, whose tables held the rows.
+   * The raw tables the services analysis is derived from in the browser
+   * (lib/calendar-derive: services, one row each, and service-day changes,
+   * one row per service changed on a date): calendar.txt,
+   * calendar_dates.txt and trips.txt (raw/calendar.parquet,
+   * raw/calendar_dates.parquet, raw/trips.parquet), null when neither feed
+   * has the file. `trips_rows_file` is absent in older builds, which stored
+   * the analysis as tables.
    */
   calendar_rows_file?: string | null;
   calendar_dates_rows_file?: string | null;
+  trips_rows_file?: string | null;
   /** [base, new] number of active services for every date in the union coverage. */
   active_counts: Record<GtfsDate, [number, number]>;
   /** highlights/services.json: the services' highlights with full entity lists. */

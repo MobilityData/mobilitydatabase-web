@@ -1,7 +1,7 @@
 /**
- * SQL for the service calendar page: DuckDB over the calendar analysis
- * tables (analysis/services.parquet, analysis/service_dates.parquet, written by
- * scripts/lib/calendar-tables.mjs) and the calendar raw tables
+ * SQL for the service calendar page: DuckDB over the services analysis
+ * tables (services, days: derived from the raw tables once per page load,
+ * lib/calendar-derive) and the calendar raw tables
  * (raw/calendar.parquet, raw/calendar_dates.parquet), which hold the
  * services' rows (lib/calendar-rows). Pure, so it is unit-tested; the
  * filters mean the same as calendar-utils' filterDay / serviceMatches
@@ -75,7 +75,7 @@ export function calendarRowsSql(rawView: string | null): string {
     return `SELECT NULL::VARCHAR AS service_id, NULL::VARCHAR AS cal_action, ${FIELD_COLUMNS.map(
       (c) => `NULL::VARCHAR AS ${c}`,
     ).join(', ')} WHERE false`;
-  return `SELECT trip_key AS service_id, action AS cal_action, ${FIELD_COLUMNS.join(', ')} FROM ${view(rawView)}`;
+  return `SELECT key AS service_id, action AS cal_action, ${FIELD_COLUMNS.join(', ')} FROM ${view(rawView)}`;
 }
 
 /**
@@ -87,7 +87,7 @@ export function exceptionRowsSql(rawView: string | null): string {
     return `SELECT NULL::VARCHAR AS service_id, NULL::VARCHAR AS date, NULL::VARCHAR AS exc_action,
       NULL::VARCHAR AS b_exception_type, NULL::VARCHAR AS n_exception_type,
       NULL::VARCHAR AS exc_base, NULL::VARCHAR AS exc_new WHERE false`;
-  return `SELECT trip_key AS service_id, coalesce(n_date, b_date) AS date, action AS exc_action,
+  return `SELECT key AS service_id, coalesce(n_date, b_date) AS date, action AS exc_action,
       b_exception_type, n_exception_type,
       CASE action WHEN 'added' THEN NULL WHEN 'unchanged' THEN coalesce(b_exception_type, n_exception_type)
         ELSE b_exception_type END AS exc_base,
@@ -134,7 +134,7 @@ const KIND_SQL = `CASE WHEN change IN ('added', 'removed') THEN change ELSE 'mod
 const KIND_ORDER = `CASE d.kind WHEN 'added' THEN 0 WHEN 'removed' THEN 1 ELSE 2 END`;
 
 /**
- * days.parquet with each row's kind (`d`) under the calendar filters, joined
+ * The days table with each row's kind (`d`) under the calendar filters, joined
  * to the service's exception that day (`e`) when `withExceptions` or the
  * exception filter needs it. `withKinds: false` for per-kind counts.
  */
@@ -300,7 +300,7 @@ export interface ServiceListFilters {
   search: string;
 }
 
-/** WHERE on services.parquet aliased `s`. */
+/** WHERE on the services table aliased `s`. */
 function servicesWhere(
   f: ServiceListFilters,
   withStatus = true,
@@ -409,7 +409,7 @@ export function toServiceListRow(r: Record<string, unknown>): ServiceListRow {
 
 /**
  * One service's rows (lib/calendar-rows serviceDiffFromRows): its
- * services.parquet row, calendar.txt row, calendar_dates.txt rows and
+ * services table row, calendar.txt row, calendar_dates.txt rows and
  * gained / lost dates. `serviceId` null reads every service's (the build).
  */
 export function serviceRowsQueries(

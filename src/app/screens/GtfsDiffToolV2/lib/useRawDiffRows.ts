@@ -11,8 +11,10 @@ import {
   type RawDiffRow,
   type RawDiffSort,
   type SqlQuery,
+  type RawTableShape,
   columnStatsQuery,
   countsQuery,
+  extraColumns,
   gtfsColumns,
   pageQuery,
   routesQuery,
@@ -24,15 +26,14 @@ export function rawTableUrl(datasetId: string, file: string): string {
   return diffFileUrl(datasetId, rawTablePath(file));
 }
 
-interface TableInfo {
+interface TableInfo extends RawTableShape {
   view: string;
-  columns: string[];
   routes: string[];
 }
 
 const tableInfo = new Map<string, Promise<TableInfo>>();
 
-/** View name, GTFS columns and route ids of a raw table (once per URL). */
+/** View name, columns and route ids of a raw table (once per URL). */
 export function loadRawTable(url: string): Promise<TableInfo> {
   let p = tableInfo.get(url);
   if (p == null) {
@@ -43,14 +44,13 @@ export function loadRawTable(url: string): Promise<TableInfo> {
       const names = schema
         .toArray()
         .map((r) => String((r as { column_name: unknown }).column_name));
-      const routes = await conn.query(routesQuery(view));
-      return {
-        view,
-        columns: gtfsColumns(names),
-        routes: routes
-          .toArray()
-          .map((r) => String((r as { route_id: unknown }).route_id)),
-      };
+      const extras = extraColumns(names);
+      const routes = extras.includes('route_id')
+        ? (await conn.query(routesQuery(view)))
+            .toArray()
+            .map((r) => String((r as { route_id: unknown }).route_id))
+        : [];
+      return { view, columns: gtfsColumns(names), extras, routes };
     })();
     p.catch(() => tableInfo.delete(url));
     tableInfo.set(url, p);
@@ -72,7 +72,7 @@ export async function fetchRawDiffRows({
 }: RawDiffRowsArgs): Promise<RawDiffRow[]> {
   const info = await loadRawTable(rawTableUrl(datasetId, file));
   const rows = await run(
-    pageQuery(info.view, filters, info.columns, sort, offset, limit),
+    pageQuery(info.view, filters, info, sort, offset, limit),
   );
   return rows.map((r) => toRawDiffRow(r, info.columns));
 }
@@ -152,18 +152,16 @@ export function useRawDiffRows({
         // One connection: run the two statements in turn. Paging doesn't
         // change the counts, so they are cached per filter set.
         const rows = await run(
-          pageQuery(info.view, filters, info.columns, sort, offset, limit),
+          pageQuery(info.view, filters, info, sort, offset, limit),
         );
         const countsKey = JSON.stringify([url, { ...filters, actions: [] }]);
         let summary = countsCache.get(countsKey);
         if (summary == null) {
           const byAction = { ...EMPTY_COUNTS };
-          for (const c of await run(
-            countsQuery(info.view, filters, info.columns),
-          ))
+          for (const c of await run(countsQuery(info.view, filters, info)))
             byAction[c.action as RawAction] = Number(c.n);
           const columnStats = (
-            await run(columnStatsQuery(info.view, filters, info.columns))
+            await run(columnStatsQuery(info.view, filters, info))
           ).map((c) => ({ column: String(c.col), count: Number(c.n) }));
           summary = { byAction, columnStats };
           countsCache.set(countsKey, summary);

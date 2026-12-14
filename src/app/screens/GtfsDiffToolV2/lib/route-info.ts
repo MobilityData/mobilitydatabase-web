@@ -19,7 +19,7 @@ export const ROUTE_INFO_TABLE = rawTablePath('routes.txt');
  * only the name and colour columns, so a ranged read fetches nothing else.
  */
 export function routeInfoSql(view: string): string {
-  return `SELECT trip_key AS route_id, action AS status,
+  return `SELECT key AS route_id, action AS status,
     COLUMNS('^[bn]_route_(short_name|long_name|color|text_color)$') FROM ${view}`;
 }
 

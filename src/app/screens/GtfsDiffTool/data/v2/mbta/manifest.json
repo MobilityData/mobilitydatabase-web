@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "mbta",
   "label": "mbta · mdb-437",
-  "generated_at": "2026-11-18T19:06:43.461Z",
+  "generated_at": "2026-11-20T12:47:16.620Z",
   "feeds": {
     "base": {
       "file": "base-mdb-437-202608010022.zip",
@@ -29,14 +29,8 @@
     "analysis/routes.parquet": {
       "bytes": 57050
     },
-    "analysis/service_dates.parquet": {
-      "bytes": 6540
-    },
     "analysis/services.json": {
-      "bytes": 3226
-    },
-    "analysis/services.parquet": {
-      "bytes": 13254
+      "bytes": 3106
     },
     "analysis/shapes.parquet": {
       "bytes": 207880
@@ -63,52 +57,52 @@
       "bytes": 10509
     },
     "raw/areas.parquet": {
-      "bytes": 2974
+      "bytes": 2531
     },
     "raw/calendar.parquet": {
-      "bytes": 14441
+      "bytes": 13869
     },
     "raw/calendar_dates.parquet": {
-      "bytes": 7366
+      "bytes": 6781
     },
     "raw/fare_leg_rules.parquet": {
-      "bytes": 8247
+      "bytes": 7689
     },
     "raw/fare_transfer_rules.parquet": {
-      "bytes": 5680
+      "bytes": 5231
     },
     "raw/feed_info.parquet": {
-      "bytes": 4572
+      "bytes": 4128
     },
     "raw/pathways.parquet": {
-      "bytes": 21557
+      "bytes": 20977
     },
     "raw/routes.parquet": {
-      "bytes": 30984
+      "bytes": 30109
     },
     "raw/shapes.parquet": {
-      "bytes": 1739516
+      "bytes": 1739277
     },
     "raw/stop_areas.parquet": {
-      "bytes": 3086
+      "bytes": 2625
     },
     "raw/stop_times.parquet": {
-      "bytes": 15269871
+      "bytes": 15269695
     },
     "raw/stops.parquet": {
-      "bytes": 448222
+      "bytes": 444474
     },
     "raw/timeframes.parquet": {
-      "bytes": 2774
+      "bytes": 2332
     },
     "raw/transfers.parquet": {
-      "bytes": 93844
+      "bytes": 92460
     },
     "raw/trips.parquet": {
-      "bytes": 1891366
+      "bytes": 1891137
     },
     "report.json": {
-      "bytes": 22579
+      "bytes": 23565
     },
     "views/routes-overview.pmtiles": {
       "bytes": 1285388

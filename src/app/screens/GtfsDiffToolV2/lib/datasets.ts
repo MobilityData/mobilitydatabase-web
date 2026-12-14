@@ -24,8 +24,6 @@ import {
   ANALYSIS_FILES,
   REPORT_FILE,
   ROUTES_TABLE,
-  SERVICES_TABLE,
-  SERVICE_DATES_TABLE,
   SHAPES_TABLE,
   STOPS_TABLE,
   TRIPS_DAY_ROUTES_FILE,
@@ -52,8 +50,6 @@ export const WHOLE_DOWNLOAD_FILES: readonly string[] = [
   ROUTES_TABLE,
   SHAPES_TABLE,
   STOPS_TABLE,
-  SERVICE_DATES_TABLE,
-  SERVICES_TABLE,
   // Trips v6 sums every row (lib/trips-day-routes).
   TRIPS_DAY_ROUTES_FILE,
 ];

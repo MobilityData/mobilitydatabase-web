@@ -27,8 +27,8 @@ import {
 } from './calendar-utils';
 
 /**
- * The SQL runs in DuckDB over tables shaped like the build writes them
- * (scripts/lib/calendar-tables.mjs, raw tables with lookup rows), and is
+ * The SQL runs in DuckDB over tables shaped like lib/calendar-derive
+ * derives them and raw tables with lookup rows, and is
  * compared with the JS filters it replaces over the same changes.
  *
  *   WK    modified: Mon–Sat → Mon–Fri, and a "no service" exception on
@@ -133,7 +133,7 @@ beforeAll(async () => {
 
   // raw/calendar.parquet: action, key, then b_/n_ pairs per field.
   const fields = CALENDAR_FIELDS.flatMap((f) => [`b_${f}`, `n_${f}`]);
-  await con.run(`CREATE TABLE raw_calendar (action VARCHAR, trip_key VARCHAR, changed VARCHAR,
+  await con.run(`CREATE TABLE raw_calendar (action VARCHAR, key VARCHAR, changed VARCHAR,
     ${fields.map((c) => `${c} VARCHAR`).join(', ')})`);
   const calRow = (
     action: string,
@@ -152,7 +152,7 @@ beforeAll(async () => {
     ${calRow('unchanged', 'Été', null, cal('1111111'))}`);
 
   // raw/calendar_dates.parquet (key: service_id, date).
-  await con.run(`CREATE TABLE raw_dates (action VARCHAR, trip_key VARCHAR,
+  await con.run(`CREATE TABLE raw_dates (action VARCHAR, key VARCHAR,
     b_date VARCHAR, n_date VARCHAR, b_exception_type VARCHAR, n_exception_type VARCHAR)`);
   await con.run(`INSERT INTO raw_dates VALUES
     ('added', 'XMAS', NULL, '20261224', NULL, '1'),

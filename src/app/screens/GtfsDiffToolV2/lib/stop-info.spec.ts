@@ -31,7 +31,7 @@ async function rows(q: {
 beforeAll(async () => {
   db = await DuckDBInstance.create(':memory:');
   con = await db.connect();
-  await con.run(`CREATE TABLE raw_stops (action VARCHAR, trip_key VARCHAR, changed VARCHAR,
+  await con.run(`CREATE TABLE raw_stops (action VARCHAR, key VARCHAR, changed VARCHAR,
     b_stop_id VARCHAR, n_stop_id VARCHAR, b_stop_name VARCHAR, n_stop_name VARCHAR,
     b_stop_lat VARCHAR, n_stop_lat VARCHAR, b_stop_lon VARCHAR, n_stop_lon VARCHAR,
     b_wheelchair_boarding VARCHAR, n_wheelchair_boarding VARCHAR)`);
@@ -113,9 +113,7 @@ describe('stop info', () => {
 describe('stop rows', () => {
   it('reads some stops as their base and new rows', async () => {
     const found = await rows(stopRowsQuery('raw_stops', ['U1', 'M1', 'D1']));
-    const sides = new Map(
-      found.map((r) => [String(r.trip_key), stopRowSides(r)]),
-    );
+    const sides = new Map(found.map((r) => [String(r.key), stopRowSides(r)]));
     expect([...sides.keys()].sort()).toEqual(['D1', 'M1', 'U1']);
     // Compact unchanged: the NULL base values are the new ones; a value only
     // the base feed has stays.

@@ -140,7 +140,7 @@ export function stopsTableQuery(
   const cols = rawView ? rawColumns : [];
   const raw = rawView
     ? view(rawView)
-    : '(SELECT NULL::VARCHAR AS trip_key, NULL::VARCHAR AS action, NULL::VARCHAR AS changed WHERE FALSE)';
+    : '(SELECT NULL::VARCHAR AS key, NULL::VARCHAR AS action, NULL::VARCHAR AS changed WHERE FALSE)';
   const coord = (side: 'b' | 'n', axis: 'lon' | 'lat'): string =>
     `TRY_CAST(${rawColumn(cols, side, `stop_${axis}`)} AS DOUBLE)`;
   const located = (p: string): string =>
@@ -150,13 +150,13 @@ export function stopsTableQuery(
   return {
     sql: `CREATE OR REPLACE TABLE ${view(table)} AS
       WITH s AS (
-        SELECT r.trip_key AS stop_id, r.action AS status, r.changed,
+        SELECT r.key AS stop_id, r.action AS status, r.changed,
           ${rawColumn(cols, 'b', 'stop_name')} AS b_name, ${rawColumn(cols, 'n', 'stop_name')} AS n_name,
           ${coord('b', 'lon')} AS base_lon_raw, ${coord('b', 'lat')} AS base_lat_raw,
           ${coord('n', 'lon')} AS new_lon_raw, ${coord('n', 'lat')} AS new_lat_raw,
           a.moved_m, ${servedRoutesSql('a.served_base')} AS base_routes,
           ${servedRoutesSql('a.served_new')} AS new_routes
-        FROM ${raw} r LEFT JOIN ${view(analysisView)} a ON a.stop_id = r.trip_key
+        FROM ${raw} r LEFT JOIN ${view(analysisView)} a ON a.stop_id = r.key
         WHERE r.action IN ('added', 'deleted', 'modified')
       ), p AS (
         SELECT *, ${rounded('base', 'lon')} AS base_lon, ${rounded('base', 'lat')} AS base_lat,
@@ -247,7 +247,7 @@ export function stopChangeQuery(
     sql: `SELECT s.stop_id, s.status, s.name, s.changed, s.base_lon, s.base_lat, s.new_lon, s.new_lat, s.moved_m,
         to_json(s.base_routes)::VARCHAR AS base_routes, to_json(s.new_routes)::VARCHAR AS new_routes,
         COLUMNS('^[bn]_')
-      FROM ${view(stopsView)} s LEFT JOIN ${view(rawView)} r ON r.trip_key = s.stop_id
+      FROM ${view(stopsView)} s LEFT JOIN ${view(rawView)} r ON r.key = s.stop_id
       WHERE s.stop_id = ? LIMIT 1`,
     params: [stopId],
   };
@@ -523,7 +523,7 @@ export function routeDetailQuery(
   // COLUMNS('^[bn]_') only matches the raw table's b_ / n_ columns.
   return {
     sql: `SELECT ${cols}, ${directions}, r.changed, COLUMNS('^[bn]_')
-      FROM ${view(v)} d LEFT JOIN ${view(rawView)} r ON r.trip_key = d.route_id
+      FROM ${view(v)} d LEFT JOIN ${view(rawView)} r ON r.key = d.route_id
       WHERE d.route_id = ? LIMIT 1`,
     params: [routeId],
   };

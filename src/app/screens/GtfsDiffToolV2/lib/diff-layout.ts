@@ -9,7 +9,7 @@
  *   analysis/                computed tables, named after the GTFS things they describe
  *     stops.json, stops.parquet
  *     routes.json, routes.parquet, shapes.parquet
- *     services.json, services.parquet, service_dates.parquet
+ *     services.json            (the page derives the services tables from raw/, lib/calendar-derive)
  *     pathways.json
  *   highlights/
  *     index.json             every section's highlights in one ranking
@@ -54,8 +54,8 @@ export type AnalysisName = keyof typeof ANALYSIS_FILES;
 export const STOPS_TABLE = 'analysis/stops.parquet';
 export const ROUTES_TABLE = 'analysis/routes.parquet';
 export const SHAPES_TABLE = 'analysis/shapes.parquet';
-export const SERVICES_TABLE = 'analysis/services.parquet';
-export const SERVICE_DATES_TABLE = 'analysis/service_dates.parquet';
+// The services analysis has no table: the calendar page derives it from the
+// raw tables (lib/calendar-derive).
 
 /** Highlight sections, named after the GTFS things their highlights list. */
 export const HIGHLIGHT_SECTIONS = [

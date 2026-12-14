@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "mbta",
-  "generated_at": "2026-11-18T14:19:43.640Z",
+  "generated_at": "2026-11-20T12:47:16.618Z",
   "feeds": {
     "base": {
       "file": "base-mdb-437-202608010022.zip",
@@ -62,7 +62,7 @@
         "file": "stops.txt",
         "path": "raw/stops.parquet",
         "rows": 10336,
-        "bytes": 448222,
+        "bytes": 444474,
         "columns": [
           "stop_id",
           "stop_code",
@@ -91,11 +91,12 @@
           "id_only": 0,
           "unchanged": 9792
         },
-        "compact_unchanged": true,
         "key_column": "stop_id",
         "key_columns": [
           "stop_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -141,7 +142,7 @@
         "file": "pathways.txt",
         "path": "raw/pathways.parquet",
         "rows": 221,
-        "bytes": 21557,
+        "bytes": 20977,
         "columns": [
           "pathway_id",
           "from_stop_id",
@@ -167,11 +168,12 @@
           "id_only": 0,
           "unchanged": 9152
         },
-        "unchanged_omitted": true,
         "key_column": "pathway_id",
         "key_columns": [
           "pathway_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -197,7 +199,7 @@
         "file": "shapes.txt",
         "path": "raw/shapes.parquet",
         "rows": 245452,
-        "bytes": 1739516,
+        "bytes": 1739277,
         "columns": [
           "shape_id",
           "shape_pt_lat",
@@ -212,6 +214,15 @@
           "id_only": 68223,
           "unchanged": 234531
         },
+        "key_column": "shape_id",
+        "key_columns": [
+          "shape_id",
+          "shape_pt_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "seq"
+        ],
         "unchanged_omitted": true
       }
     },
@@ -238,7 +249,7 @@
         "file": "routes.txt",
         "path": "raw/routes.parquet",
         "rows": 410,
-        "bytes": 30984,
+        "bytes": 30109,
         "columns": [
           "route_id",
           "agency_id",
@@ -262,11 +273,12 @@
           "id_only": 0,
           "unchanged": 302
         },
-        "compact_unchanged": true,
         "key_column": "route_id",
         "key_columns": [
           "route_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -292,7 +304,7 @@
         "file": "areas.txt",
         "path": "raw/areas.parquet",
         "rows": 4,
-        "bytes": 2974,
+        "bytes": 2531,
         "columns": [
           "area_id",
           "area_name"
@@ -304,11 +316,12 @@
           "id_only": 0,
           "unchanged": 42
         },
-        "unchanged_omitted": true,
         "key_column": "area_id",
         "key_columns": [
           "area_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -335,7 +348,7 @@
         "file": "stop_areas.txt",
         "path": "raw/stop_areas.parquet",
         "rows": 11,
-        "bytes": 3086,
+        "bytes": 2625,
         "columns": [
           "stop_id",
           "area_id"
@@ -347,12 +360,13 @@
           "id_only": 0,
           "unchanged": 1220
         },
-        "unchanged_omitted": true,
         "key_column": "area_id",
         "key_columns": [
           "area_id",
           "stop_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -379,7 +393,7 @@
         "file": "trips.txt",
         "path": "raw/trips.parquet",
         "rows": 126925,
-        "bytes": 1891366,
+        "bytes": 1891137,
         "columns": [
           "route_id",
           "service_id",
@@ -400,7 +414,16 @@
           "modified": 9307,
           "id_only": 72291,
           "unchanged": 717
-        }
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id"
+        ]
       },
       "trip_matching": {
         "mapped": 82315,
@@ -420,7 +443,7 @@
         "file": "stop_times.txt",
         "path": "raw/stop_times.parquet",
         "rows": 3217641,
-        "bytes": 15269871,
+        "bytes": 15269695,
         "columns": [
           "trip_id",
           "arrival_time",
@@ -441,7 +464,18 @@
           "modified": 477015,
           "id_only": 1664693,
           "unchanged": 6697
-        }
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id",
+          "stop_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id",
+          "seq"
+        ]
       }
     },
     {
@@ -454,7 +488,7 @@
         "file": "calendar.txt",
         "path": "raw/calendar.parquet",
         "rows": 316,
-        "bytes": 14441,
+        "bytes": 13869,
         "columns": [
           "service_id",
           "monday",
@@ -477,7 +511,8 @@
         "key_column": "service_id",
         "key_columns": [
           "service_id"
-        ]
+        ],
+        "extra_columns": []
       }
     },
     {
@@ -490,7 +525,7 @@
         "file": "calendar_dates.txt",
         "path": "raw/calendar_dates.parquet",
         "rows": 161,
-        "bytes": 7366,
+        "bytes": 6781,
         "columns": [
           "service_id",
           "date",
@@ -508,7 +543,8 @@
         "key_columns": [
           "service_id",
           "date"
-        ]
+        ],
+        "extra_columns": []
       }
     },
     {
@@ -581,7 +617,7 @@
         "file": "fare_leg_rules.txt",
         "path": "raw/fare_leg_rules.parquet",
         "rows": 109,
-        "bytes": 8247,
+        "bytes": 7689,
         "columns": [
           "leg_group_id",
           "network_id",
@@ -599,7 +635,6 @@
           "id_only": 0,
           "unchanged": 601
         },
-        "unchanged_omitted": true,
         "key_column": "network_id",
         "key_columns": [
           "network_id",
@@ -608,7 +643,9 @@
           "from_timeframe_group_id",
           "to_timeframe_group_id",
           "fare_product_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -661,7 +698,7 @@
         "file": "fare_transfer_rules.txt",
         "path": "raw/fare_transfer_rules.parquet",
         "rows": 13,
-        "bytes": 5680,
+        "bytes": 5231,
         "columns": [
           "from_leg_group_id",
           "to_leg_group_id",
@@ -681,7 +718,6 @@
           "id_only": 0,
           "unchanged": 72
         },
-        "unchanged_omitted": true,
         "key_column": "from_leg_group_id",
         "key_columns": [
           "from_leg_group_id",
@@ -689,7 +725,9 @@
           "fare_product_id",
           "transfer_count",
           "duration_limit"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -718,7 +756,7 @@
         "file": "timeframes.txt",
         "path": "raw/timeframes.parquet",
         "rows": 4,
-        "bytes": 2774,
+        "bytes": 2332,
         "columns": [
           "timeframe_group_id",
           "start_time",
@@ -732,14 +770,15 @@
           "id_only": 0,
           "unchanged": 1
         },
-        "unchanged_omitted": true,
         "key_column": "timeframe_group_id",
         "key_columns": [
           "timeframe_group_id",
           "start_time",
           "end_time",
           "service_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -763,7 +802,7 @@
         "file": "feed_info.txt",
         "path": "raw/feed_info.parquet",
         "rows": 1,
-        "bytes": 4572,
+        "bytes": 4128,
         "columns": [
           "feed_publisher_name",
           "feed_publisher_url",
@@ -781,7 +820,8 @@
           "id_only": 0,
           "unchanged": 0
         },
-        "key_columns": []
+        "key_columns": [],
+        "extra_columns": []
       }
     },
     {
@@ -812,7 +852,7 @@
         "file": "transfers.txt",
         "path": "raw/transfers.parquet",
         "rows": 12105,
-        "bytes": 93844,
+        "bytes": 92460,
         "columns": [
           "from_stop_id",
           "to_stop_id",
@@ -832,7 +872,6 @@
           "id_only": 0,
           "unchanged": 2430
         },
-        "unchanged_omitted": true,
         "key_column": "from_stop_id",
         "key_columns": [
           "from_stop_id",
@@ -841,7 +880,9 @@
           "to_route_id",
           "from_trip_id",
           "to_trip_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     }
   ],
@@ -936,7 +977,7 @@
   },
   "metadata": {
     "schema_version": "2.1.0-poc",
-    "generated_at": "2026-11-18T14:19:13.798Z",
+    "generated_at": "2026-11-20T12:46:46.588Z",
     "base_feed": {
       "source": "base-mdb-437-202608010022.zip"
     },

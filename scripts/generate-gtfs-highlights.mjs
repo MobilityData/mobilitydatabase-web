@@ -65,7 +65,7 @@ async function deletedStopIds(path) {
   const con = await instance.connect();
   try {
     const rows = (
-      await con.runAndReadAll(`SELECT trip_key AS stop_id FROM read_parquet(${sqlString(path)}) WHERE action = 'deleted'`)
+      await con.runAndReadAll(`SELECT key AS stop_id FROM read_parquet(${sqlString(path)}) WHERE action = 'deleted'`)
     ).getRowObjectsJS();
     return rows.map((r) => String(r.stop_id));
   } finally {

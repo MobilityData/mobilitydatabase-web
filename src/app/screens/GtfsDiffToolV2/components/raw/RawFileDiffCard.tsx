@@ -19,15 +19,11 @@ import RawDiffTable from './RawDiffTable';
 const COLORS = { added: '#2e7d32', deleted: '#d32f2f', modified: '#ed6c02' };
 
 /**
- * The column a raw table's trip_key holds: the first key column of a keyed
- * file (null when the file has no key), else trip_id (shape_id for
- * shapes.txt).
+ * The GTFS column a raw table's key holds (stop_id, trip_id, shape_id…);
+ * null for a file without a key (feed_info.txt).
  */
 export function rawKeyLabel(table: RawTable): string | null {
-  if (table.key_columns != null) return table.key_columns[0] ?? null;
-  return (
-    table.key_column ?? (table.file === 'shapes.txt' ? 'shape_id' : 'trip_id')
-  );
+  return table.key_column ?? null;
 }
 
 /**
@@ -157,10 +153,10 @@ export default function RawFileDiffCard({
             // Filters only apply on first render: remount for a new focus.
             key={focus?.nonce ?? 0}
             datasetId={datasetId}
-            initialFilters={focus ? { tripId: focus.id } : undefined}
+            initialFilters={focus ? { keySearch: focus.id } : undefined}
             file={table.file}
             keyLabel={rawKeyLabel(table)}
-            routeColumn={table.key_columns == null && table.key_column == null}
+            routeColumn={table.extra_columns.includes('route_id')}
             rowAction={rowAction}
           />
         </Box>

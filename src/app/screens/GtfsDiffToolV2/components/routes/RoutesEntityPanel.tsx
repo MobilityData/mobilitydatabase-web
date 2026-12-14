@@ -912,7 +912,7 @@ export default function RoutesEntityPanel({
               keyLabel='shape_id'
               initialFilters={
                 rawShapeFilter
-                  ? { tripId: rawShapeFilter.shapeId }
+                  ? { keySearch: rawShapeFilter.shapeId }
                   : { routeId: selectedId }
               }
             />

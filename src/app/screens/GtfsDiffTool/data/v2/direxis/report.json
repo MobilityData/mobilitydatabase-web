@@ -1,7 +1,7 @@
 {
   "metadata": {
     "schema_version": "2.1.0-poc",
-    "generated_at": "2026-11-18T14:16:47.192Z",
+    "generated_at": "2026-11-20T12:46:00.065Z",
     "base_feed": {
       "source": "base-mdb-2775-202608070145.zip"
     },
@@ -75,7 +75,7 @@
         "file": "stops.txt",
         "path": "raw/stops.parquet",
         "rows": 461,
-        "bytes": 27236,
+        "bytes": 26738,
         "columns": [
           "stop_id",
           "stop_name",
@@ -93,11 +93,12 @@
           "id_only": 0,
           "unchanged": 104
         },
-        "compact_unchanged": true,
         "key_column": "stop_id",
         "key_columns": [
           "stop_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -123,7 +124,7 @@
         "file": "shapes.txt",
         "path": "raw/shapes.parquet",
         "rows": 33336,
-        "bytes": 253668,
+        "bytes": 253428,
         "columns": [
           "shape_id",
           "shape_pt_lat",
@@ -137,6 +138,15 @@
           "id_only": 0,
           "unchanged": 29842
         },
+        "key_column": "shape_id",
+        "key_columns": [
+          "shape_id",
+          "shape_pt_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "seq"
+        ],
         "unchanged_omitted": true
       }
     },
@@ -163,7 +173,7 @@
         "file": "routes.txt",
         "path": "raw/routes.parquet",
         "rows": 25,
-        "bytes": 7095,
+        "bytes": 6653,
         "columns": [
           "route_id",
           "agency_id",
@@ -183,11 +193,12 @@
           "id_only": 0,
           "unchanged": 24
         },
-        "compact_unchanged": true,
         "key_column": "route_id",
         "key_columns": [
           "route_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -214,7 +225,7 @@
         "file": "trips.txt",
         "path": "raw/trips.parquet",
         "rows": 825,
-        "bytes": 19546,
+        "bytes": 19339,
         "columns": [
           "route_id",
           "service_id",
@@ -232,7 +243,16 @@
           "modified": 51,
           "id_only": 4,
           "unchanged": 745
-        }
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id"
+        ]
       },
       "trip_matching": {
         "mapped": 797,
@@ -252,7 +272,7 @@
         "file": "stop_times.txt",
         "path": "raw/stop_times.parquet",
         "rows": 11158,
-        "bytes": 136405,
+        "bytes": 136385,
         "columns": [
           "trip_id",
           "arrival_time",
@@ -270,7 +290,18 @@
           "modified": 2824,
           "id_only": 182,
           "unchanged": 6623
-        }
+        },
+        "key_column": "trip_id",
+        "key_columns": [
+          "trip_id",
+          "stop_sequence"
+        ],
+        "extra_columns": [
+          "route_id",
+          "service_id",
+          "direction_id",
+          "seq"
+        ]
       }
     },
     {
@@ -283,7 +314,7 @@
         "file": "calendar.txt",
         "path": "raw/calendar.parquet",
         "rows": 44,
-        "bytes": 7191,
+        "bytes": 6733,
         "columns": [
           "service_id",
           "monday",
@@ -303,11 +334,12 @@
           "id_only": 0,
           "unchanged": 31
         },
-        "compact_unchanged": true,
         "key_column": "service_id",
         "key_columns": [
           "service_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -320,7 +352,7 @@
         "file": "calendar_dates.txt",
         "path": "raw/calendar_dates.parquet",
         "rows": 355,
-        "bytes": 4985,
+        "bytes": 4455,
         "columns": [
           "service_id",
           "date",
@@ -333,12 +365,13 @@
           "id_only": 0,
           "unchanged": 279
         },
-        "compact_unchanged": true,
         "key_column": "service_id",
         "key_columns": [
           "service_id",
           "date"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     }
   ],
@@ -373,7 +406,7 @@
   },
   "schema": 4,
   "dataset": "direxis",
-  "generated_at": "2026-11-18T14:16:48.901Z",
+  "generated_at": "2026-11-20T12:46:01.659Z",
   "feeds": {
     "base": {
       "file": "base-mdb-2775-202608070145.zip"

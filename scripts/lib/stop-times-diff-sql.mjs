@@ -22,7 +22,9 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ident } from './feed-store.mjs';
-import { ACTIONS, META, parquetOptions, rawTablePath } from './raw-diff-parquet.mjs';
+import { ACTIONS, parquetOptions, rawLayout, rawTablePath } from './raw-diff-parquet.mjs';
+
+const LAYOUT = rawLayout('stop_times.txt');
 import { timer } from './timings.mjs';
 
 /** Every character String.prototype.trim() removes (all in the BMP). */
@@ -81,7 +83,7 @@ export async function openStopTimesSql({
 }) {
   await store.run(
     `CREATE OR REPLACE TABLE ${T.trips} (g INTEGER, kind VARCHAR, route VARCHAR, base_tk VARCHAR, new_tk VARCHAR, n INTEGER,
-       route_id VARCHAR, service_id VARCHAR, direction_id VARCHAR, trip_key VARCHAR, base_trip_id VARCHAR, new_trip_id VARCHAR)`,
+       route_id VARCHAR, service_id VARCHAR, direction_id VARCHAR, key VARCHAR, base_key VARCHAR, new_key VARCHAR)`,
   );
   await store.run(`CREATE OR REPLACE TABLE ${T.align} (g INTEGER, seq INTEGER, bi INTEGER, ni INTEGER)`);
   // One appender per connection.
@@ -142,7 +144,7 @@ export async function openStopTimesSql({
      * @param route  the routes loop's route (<side>__st._route)
      * @param baseTk, newTk  trip_id of its rows in each feed (null when none)
      * @param n      its row count ('same': either side, 'deleted' / 'added': its side)
-     * @param ctx    route_id, service_id, direction_id, trip_key, base_trip_id, new_trip_id
+     * @param ctx    route_id, service_id, direction_id, key, base_key, new_key
      */
     trip(kind, route, baseTk, newTk, n, ctx) {
       const g = groups++;
@@ -152,7 +154,7 @@ export async function openStopTimesSql({
       str(tripsAp, baseTk);
       str(tripsAp, newTk);
       tripsAp.appendInteger(n);
-      for (const c of ['route_id', 'service_id', 'direction_id', 'trip_key', 'base_trip_id', 'new_trip_id']) str(tripsAp, ctx[c]);
+      for (const c of ['route_id', 'service_id', 'direction_id', 'key', 'base_key', 'new_key']) str(tripsAp, ctx[c]);
       tripsAp.endRow();
       return g;
     },
@@ -233,9 +235,9 @@ export async function openStopTimesSql({
         route_id: 't.route_id',
         service_id: 't.service_id',
         direction_id: 't.direction_id',
-        trip_key: 't.trip_key',
-        base_trip_id: 't.base_trip_id',
-        new_trip_id: 't.new_trip_id',
+        key: 't.key',
+        base_key: 't.base_key',
+        new_key: 't.new_key',
         seq: 'x.seq',
         base_line: 'b._line',
         new_line: 'n._line',
@@ -243,7 +245,7 @@ export async function openStopTimesSql({
       };
       const select = [
         'x.g AS _g',
-        ...META.map(([c, type]) => `CAST(${meta[c]} AS ${type}) AS ${ident(c)}`),
+        ...LAYOUT.meta.map(([c, type]) => `CAST(${meta[c]} AS ${type}) AS ${ident(c)}`),
         ...columns.flatMap((c, i) => [
           `CASE WHEN x.bi IS NOT NULL THEN b.v${i} END AS ${ident(`b_${c}`)}`,
           `CASE WHEN x.ni IS NOT NULL THEN n.v${i} END AS ${ident(`n_${c}`)}`,
@@ -268,10 +270,10 @@ export async function openStopTimesSql({
         const rel = rawTablePath('stop_times.txt');
         const end = timer(`write ${rel} (${passes.length > 1 ? '' : 'SQL join + classify + '}sort + COPY)`);
         path = join(parquet.datasetDir, rel);
-        const out = [...META.map(([c]) => c), ...columns.flatMap((c) => [`b_${c}`, `n_${c}`])].map(ident).join(', ');
+        const out = [...LAYOUT.meta.map(([c]) => c), ...columns.flatMap((c) => [`b_${c}`, `n_${c}`])].map(ident).join(', ');
         // _g breaks ties in trip order (the order rows used to be appended in).
         await store.run(
-          `COPY (SELECT ${out} FROM ${source} ORDER BY route_id NULLS LAST, trip_key, seq, _g) TO ${sqlString(path)} (${parquetOptions()})`,
+          `COPY (SELECT ${out} FROM ${source} ORDER BY ${LAYOUT.order}, _g) TO ${sqlString(path)} (${parquetOptions()})`,
         );
         end(() => ({ bytes: statSync(path).size }));
         // Counts are read back from the file.
@@ -294,14 +296,14 @@ export async function openStopTimesSql({
       // one (its key in the trips.txt entity). Unpaired trips are counted in
       // the routes loop.
       const childCounts = await store.all(
-        `SELECT new_trip_id AS key, action, count(*)::INTEGER AS n FROM ${source}
-         WHERE base_trip_id IS NOT NULL AND new_trip_id IS NOT NULL AND action IN ('added', 'deleted', 'modified')
+        `SELECT new_key AS key, action, count(*)::INTEGER AS n FROM ${source}
+         WHERE base_key IS NOT NULL AND new_key IS NOT NULL AND action IN ('added', 'deleted', 'modified')
          GROUP BY ALL ORDER BY ALL`,
       );
       endCounts({ rows });
       for (const t of Object.values(T)) await store.run(`DROP TABLE IF EXISTS ${t}`);
       const table = path
-        ? { file: 'stop_times.txt', path: rawTablePath('stop_times.txt'), rows, bytes: statSync(path).size, columns, counts }
+        ? { file: 'stop_times.txt', path: rawTablePath('stop_times.txt'), rows, bytes: statSync(path).size, columns, counts, ...LAYOUT.describe }
         : null;
       return { table, childCounts };
     },

@@ -46,7 +46,7 @@ beforeAll(async () => {
     diff,
     new Map(
       rows.map((r) => [
-        typeof r.trip_key === 'string' ? r.trip_key : '',
+        typeof r.key === 'string' ? r.key : '',
         stopRowSides(r),
       ]),
     ),

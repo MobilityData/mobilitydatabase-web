@@ -19,8 +19,9 @@
  *   raw/*.parquet         row diffs, one per GTFS file that changed
  *   analysis/             the analyses' JSON and typed tables, queried by
  *                         the pages: stops.*, routes.*, shapes.parquet
- *                         (scripts/lib/map-tables.mjs); services.*,
- *                         service_dates.parquet (scripts/lib/calendar-tables.mjs);
+ *                         (scripts/lib/map-tables.mjs); services.json (the
+ *                         page derives the services tables from the raw
+ *                         ones, lib/calendar-derive.ts);
  *                         pathways.json (generate-gtfs-pathways-diff.mjs,
  *                         only when a feed has pathways.txt)
  *   highlights/           index.json (generate-gtfs-highlights.mjs: every
@@ -69,8 +70,6 @@ import {
   REPORT_FILE,
   ROUTES_OVERVIEW_TILES,
   ROUTES_TABLE,
-  SERVICES_TABLE,
-  SERVICE_DATES_TABLE,
   SHAPES_TABLE,
   STOPS_TABLE,
   TRIPS_CALENDAR_FILE,
@@ -107,8 +106,6 @@ const STEP_OUTPUTS = {
     ROUTES_TABLE,
     SHAPES_TABLE,
     ANALYSIS_FILES.services,
-    SERVICES_TABLE,
-    SERVICE_DATES_TABLE,
     // The sections' highlights files (the trips one is the highlights step's).
     highlightsFilePath('stops'),
     highlightsFilePath('routes'),
@@ -117,6 +114,9 @@ const STEP_OUTPUTS = {
     // maps/routes-overview.pmtiles is moved to views/ first, see
     // LEGACY_KEEP_OUTPUTS), the file entries before report.json held them,
     // per-page categories and entity change lists, and highlights files.
+    // The services analysis's tables, now derived by the page.
+    'analysis/services.parquet',
+    'analysis/service_dates.parquet',
     'maps',
     'calendar',
     'files.json',

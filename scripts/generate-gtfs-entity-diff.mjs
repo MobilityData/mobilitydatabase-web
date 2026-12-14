@@ -22,9 +22,9 @@ import { buildTripsIndex, forEachRoute, groupByTrip, routeCompactTrips } from '.
 import { MAPPING_PASSES, mapTrips, serviceMasks } from './lib/trip-id-mapping.mjs';
 import { openTripsFamilyDiff } from './lib/trips-family-diff.mjs';
 import { writeRoutesTable, writeStopsTable } from './lib/map-tables.mjs';
-import { writeCalendarTables } from './lib/calendar-tables.mjs';
+import { writeCalendarHighlights } from './lib/calendar-tables.mjs';
 import { shapeMatcher } from './lib/shape-match.mjs';
-import { ACTIONS, openRawParquet, parquetOptions, rawTablePath } from './lib/raw-diff-parquet.mjs';
+import { ACTIONS, openRawParquet, parquetOptions, rawLayout, rawTablePath } from './lib/raw-diff-parquet.mjs';
 import { flushTallies, markStartup, tally, timed, timer } from './lib/timings.mjs';
 import { ANALYSIS_FILES } from '../src/app/screens/GtfsDiffToolV2/lib/diff-layout.ts';
 
@@ -137,6 +137,9 @@ const CALENDAR_FIELDS = [...WEEKDAYS, 'start_date', 'end_date'];
 
 /** Source line number (1-based, header = 1) of each loaded row object. */
 const ROW_LINES = new WeakMap();
+
+/** raw/shapes.parquet's columns (written in SQL, writeShapesRaw). */
+const SHAPES_LAYOUT = rawLayout('shapes.txt');
 
 /** SQL value of a column as the JS rows hold it (trimmed, '' when empty or missing). */
 function sqlValue(alias, column, header) {
@@ -429,10 +432,9 @@ function diffEntityType(baseFeed, newFeed, spec, sqlGroups) {
  * Every changed row of one keyed file (stops.txt, calendar_dates.txt, …) to
  * raw/<file>.parquet, or null when the file did not change. A `lookup` file
  * (stops, routes, calendar, calendar_dates) keeps its unchanged rows too, compact (base values NULL
- * where equal to the new ones), and always gets a table. trip_key and
- * base/new_trip_id hold the first key column's value (returned as
- * key_column; the whole key as key_columns), seq the CSV line, so rows sort
- * in file order within a key.
+ * where equal to the new ones), and always gets a table. key and
+ * base/new_key hold the first key column's value (key_column; the whole key
+ * is key_columns), rows sort by key then CSV line (raw-diff-parquet.mjs).
  */
 async function writeRawFileTable(parquet, fileName, baseTable, newTable, key, lookup = false) {
   if (!baseTable && !newTable) return null;
@@ -456,15 +458,14 @@ async function writeRawFileTable(parquet, fileName, baseTable, newTable, key, lo
   const fileChanged = !baseTable || !newTable || columnsAdded.length + columnsDeleted.length > 0;
   if (!lookup && !fileChanged && !rowsChanged()) return null;
   const keyColumn = key[0];
-  const table = await parquet.table(fileName, columns);
+  const table = await parquet.table(fileName, columns, key);
   const append = (action, b, n, changed, compactBase = false) =>
     table.append({
       compactBase,
       action,
-      trip_key: (n ?? b)[keyColumn] ?? '',
-      base_trip_id: b ? (b[keyColumn] ?? '') : null,
-      new_trip_id: n ? (n[keyColumn] ?? '') : null,
-      seq: ROW_LINES.get(n ?? b) ?? null,
+      key: keyColumn ? ((n ?? b)[keyColumn] ?? '') : null,
+      base_key: keyColumn && b ? (b[keyColumn] ?? '') : null,
+      new_key: keyColumn && n ? (n[keyColumn] ?? '') : null,
       base_line: b ? (ROW_LINES.get(b) ?? null) : null,
       new_line: n ? (ROW_LINES.get(n) ?? null) : null,
       changed,
@@ -486,8 +487,6 @@ async function writeRawFileTable(parquet, fileName, baseTable, newTable, key, lo
   for (const [k, n] of newIdx) if (!baseIdx.has(k)) append('added', null, n, null);
   return {
     ...(await table.finish()),
-    ...(keyColumn ? { key_column: keyColumn } : {}),
-    key_columns: key,
     ...(columnsAdded.length > 0 ? { columns_added: columnsAdded } : {}),
     ...(columnsDeleted.length > 0 ? { columns_deleted: columnsDeleted } : {}),
   };
@@ -1323,12 +1322,11 @@ async function writeShapesRaw(parquet, store, shapeInfo) {
        SELECT
          CASE WHEN NOT j.hb THEN 'added' WHEN NOT j.hn THEN 'deleted' WHEN j.changed IS NOT NULL THEN 'modified'
               WHEN p.base_id IS DISTINCT FROM p.new_id THEN 'id_only' ELSE 'unchanged' END AS action,
-         p.route_id, NULL::VARCHAR AS service_id, NULL::VARCHAR AS direction_id, j.key AS trip_key,
-         CASE WHEN j.hb THEN p.base_id END AS base_trip_id, CASE WHEN j.hn THEN p.new_id END AS new_trip_id,
-         TRY_CAST(j.k AS INTEGER) AS seq, j.bl::INTEGER AS base_line, j.nl::INTEGER AS new_line, j.changed,
+         j.key, CASE WHEN j.hb THEN p.base_id END AS base_key, CASE WHEN j.hn THEN p.new_id END AS new_key,
+         p.route_id, TRY_CAST(j.k AS INTEGER) AS seq, j.bl::INTEGER AS base_line, j.nl::INTEGER AS new_line, j.changed,
          ${columns.map((c, i) => `j.b${i} AS ${ident(`b_${c}`)}, j.n${i} AS ${ident(`n_${c}`)}`).join(', ')}
        FROM j JOIN shape_pairs p ON p.key = j.key AND p.batch = ${b}
-       ORDER BY p.route_id NULLS LAST, trip_key, seq`;
+       ORDER BY ${SHAPES_LAYOUT.order}`;
   const endJoin = timer('shapes raw: row join (SQL batches)');
   for (let b = 0; b <= batch; b++) {
     await store.run(b === 0 ? `CREATE OR REPLACE TABLE shapes_raw AS ${select(b)}` : `INSERT INTO shapes_raw ${select(b)}`);
@@ -1356,6 +1354,7 @@ async function writeShapesRaw(parquet, store, shapeInfo) {
     bytes: statSync(path).size,
     columns,
     counts,
+    ...SHAPES_LAYOUT.describe,
     ...(counts.unchanged > 0 ? { unchanged_omitted: true } : {}),
   };
 }
@@ -1990,7 +1989,7 @@ async function writeEntityDiff(store, outPath) {
   // look their stops up in the stops.txt one (lib/stop-info).
   let stopsDoc = stopsMap && (await timed('stops map: writeStopsTable (total)', () => writeStopsTable(outDir, stopsMap)));
   let routesDoc = routesMap && (await timed('routes map: writeRoutesTable (total)', () => writeRoutesTable(outDir, routesMap)));
-  let calendarDoc = await timed('calendar: writeCalendarTables (total)', () => writeCalendarTables(outDir, calendar));
+  let calendarDoc = await timed('calendar: writeCalendarHighlights (total)', () => writeCalendarHighlights(outDir, calendar));
   const routesRaw = rawTables.get('routes.txt');
   const stopsRaw = rawTables.get('stops.txt');
   const routeInfo = routesRaw ? { route_info_file: routesRaw.path } : {};
@@ -2013,15 +2012,16 @@ async function writeEntityDiff(store, outPath) {
     writeAnalysis('routes', routesDoc);
   }
   if (calendarDoc) {
-    // A service's rows: the calendar.txt and calendar_dates.txt raw tables.
+    // The raw tables the page derives the services analysis from
+    // (lib/calendar-derive): the services' rows and the trips using them.
     const rowsFile = (file) => rawTables.get(file)?.path ?? null;
     calendarDoc = {
       ...calendarDoc,
       ...routeInfo,
       calendar_rows_file: rowsFile('calendar.txt'),
       calendar_dates_rows_file: rowsFile('calendar_dates.txt'),
+      trips_rows_file: rowsFile('trips.txt'),
     };
-    for (const t of Object.values(calendarDoc.tables)) console.log(`  ${t.path}: ${t.rows} rows, ${Math.round(t.bytes / 1024)} KB`);
     writeAnalysis('services', calendarDoc);
   }
 

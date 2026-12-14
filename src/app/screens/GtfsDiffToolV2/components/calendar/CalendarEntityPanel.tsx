@@ -233,10 +233,10 @@ function CalendarPanel({
   const router = useRouter();
 
   // ── Derived data ─────────────────────────────────────────────────
-  // Services and service-day changes live in analysis/services.parquet and
-  // analysis/service_dates.parquet, their rows in the calendar raw tables:
-  // the month / year counts, filter counts, service list and day details are
-  // DuckDB queries (lib/calendar-query.ts).
+  // Services and service-day changes are derived from the calendar, calendar
+  // dates and trips raw tables in the browser (lib/calendar-derive.ts): the
+  // month / year counts, filter counts, service list and day details are
+  // DuckDB queries over them (lib/calendar-query.ts).
 
   const tablesKey = calendarKey(urls);
   const filterKey = JSON.stringify(filters);

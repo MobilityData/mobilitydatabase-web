@@ -95,7 +95,7 @@ export async function loadStopRows(
 ): Promise<Map<string, StopRowSides>> {
   const v = await parquetView(url, { read: 'ranged' });
   const rows = await runQueued(stopRowsQuery(v, ids));
-  return new Map(rows.map((r) => [String(r.trip_key), stopRowSides(r)]));
+  return new Map(rows.map((r) => [String(r.key), stopRowSides(r)]));
 }
 
 /**

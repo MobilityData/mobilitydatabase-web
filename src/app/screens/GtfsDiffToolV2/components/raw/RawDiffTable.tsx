@@ -138,7 +138,7 @@ export interface RawDiffTableProps {
   /** Filters applied on first render (e.g. a selected route or trip). */
   initialFilters?: Partial<RawDiffFilters>;
   /**
-   * GTFS column that identifies a row's entity (trip_key in the Parquet),
+   * GTFS column that identifies a row's entity (the key column of the raw table),
    * shown in its own column: trip_id, or shape_id for shapes.txt. null for
    * a file without a key (feed_info.txt): no identifier column.
    */
@@ -268,7 +268,7 @@ export default function RawDiffTable({
   const [routeId, setRouteId] = useState<string | null>(
     initialFilters?.routeId ?? null,
   );
-  const [tripId, setTripId] = useState(initialFilters?.tripId ?? '');
+  const [keySearch, setKeySearch] = useState(initialFilters?.keySearch ?? '');
   const [stopId, setStopId] = useState(initialFilters?.stopId ?? '');
   const [changedColumn, setChangedColumn] = useState<string | null>(
     initialFilters?.changedColumn ?? null,
@@ -280,14 +280,14 @@ export default function RawDiffTable({
 
   // Debounce the typed filters as one string (a primitive, so the timer
   // isn't reset by a fresh object every render).
-  const typed = useDebounced(JSON.stringify([tripId, stopId, search]), 300);
+  const typed = useDebounced(JSON.stringify([keySearch, stopId, search]), 300);
   const filters = useMemo<RawDiffFilters>(() => {
     const [t, s, q] = JSON.parse(typed) as [string, string, string];
     return {
       actions,
       routeId,
       changedColumn,
-      tripId: t,
+      keySearch: t,
       stopId: s,
       search: q,
       predicate,
@@ -481,8 +481,8 @@ export default function RawDiffTable({
                 <TextField
                   size='small'
                   placeholder={keyLabel}
-                  value={tripId}
-                  onChange={(e) => setTripId(e.target.value)}
+                  value={keySearch}
+                  onChange={(e) => setKeySearch(e.target.value)}
                   sx={{ width: 160 }}
                 />
               ) : null}
@@ -551,7 +551,7 @@ export default function RawDiffTable({
                 {action ? <TableCell sx={{ ...headSx, width: 36 }} /> : null}
                 {keyLabel != null ? (
                   <TableCell sx={headSx}>
-                    {sortLabel('trip_key', 'Identifier')}
+                    {sortLabel('key', 'Identifier')}
                   </TableCell>
                 ) : null}
                 {metaRoute ? (
@@ -612,9 +612,9 @@ export default function RawDiffTable({
                 <TableBody key={seg} ref={view.segmentRef(seg)}>
                   {rows.map((r, i) => {
                     const renamed =
-                      r.base_trip_id != null &&
-                      r.new_trip_id != null &&
-                      r.base_trip_id !== r.new_trip_id;
+                      r.base_key != null &&
+                      r.new_key != null &&
+                      r.base_key !== r.new_key;
                     return (
                       <TableRow
                         key={`${seg}-${i}`}
@@ -632,8 +632,7 @@ export default function RawDiffTable({
                             <RowActionButton
                               action={action}
                               identifier={{
-                                [keyLabel]:
-                                  r.new_trip_id ?? r.base_trip_id ?? '',
+                                [keyLabel]: r.new_key ?? r.base_key ?? '',
                               }}
                               fileName={file}
                             />
@@ -664,18 +663,18 @@ export default function RawDiffTable({
                                 >
                                   <LinkedValue
                                     column={keyLabel}
-                                    value={r.base_trip_id ?? ''}
+                                    value={r.base_key ?? ''}
                                   />
                                 </Box>
                                 <LinkedValue
                                   column={keyLabel}
-                                  value={r.new_trip_id ?? ''}
+                                  value={r.new_key ?? ''}
                                 />
                               </>
                             ) : (
                               <LinkedValue
                                 column={keyLabel}
-                                value={r.new_trip_id ?? r.base_trip_id ?? ''}
+                                value={r.new_key ?? r.base_key ?? ''}
                               />
                             )}
                           </TableCell>

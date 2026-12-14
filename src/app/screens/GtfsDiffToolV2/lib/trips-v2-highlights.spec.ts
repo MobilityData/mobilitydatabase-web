@@ -13,6 +13,8 @@ function table(file: string, counts: Partial<RawTable['counts']>): RawTable {
     rows: 0,
     bytes: 0,
     columns: [],
+    key_columns: ['trip_id'],
+    extra_columns: ['route_id', 'service_id', 'direction_id'],
     counts: {
       added: 0,
       deleted: 0,

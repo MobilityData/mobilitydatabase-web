@@ -282,7 +282,7 @@ export function RawStopTimesToggle({
             datasetId={rawDatasetId}
             file='stop_times.txt'
             // The trip_id filter matches the base or the new id.
-            initialFilters={{ actions: RAW_ACTIONS, tripId: trip.id }}
+            initialFilters={{ actions: RAW_ACTIONS, keySearch: trip.id }}
           />
         </Box>
       ) : null}

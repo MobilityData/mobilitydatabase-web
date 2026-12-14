@@ -213,14 +213,14 @@ async function rows(q: {
 beforeAll(async () => {
   db = await DuckDBInstance.create(':memory:');
   con = await db.connect();
-  // raw/stops.parquet as raw-diff-parquet.mjs writes it (trip_key holds the
+  // raw/stops.parquet as raw-diff-parquet.mjs writes it (key holds the
   // stop_id; a feed without the row has NULL values), shuffled.
   const pairs = RAW_COLUMNS.flatMap((c) => [
     `b_${c} VARCHAR`,
     `n_${c} VARCHAR`,
   ]);
-  await con.run(`CREATE TABLE raw_stops (action VARCHAR, route_id VARCHAR, trip_key VARCHAR,
-    base_trip_id VARCHAR, new_trip_id VARCHAR, changed VARCHAR, ${pairs.join(', ')})`);
+  await con.run(`CREATE TABLE raw_stops (action VARCHAR, key VARCHAR,
+    base_key VARCHAR, new_key VARCHAR, changed VARCHAR, ${pairs.join(', ')})`);
   const raw = await con.createAppender('raw_stops');
   for (const s of [...STOPS].reverse()) {
     const b = rawSide(s, s.base, s.base_coord);
@@ -228,7 +228,6 @@ beforeAll(async () => {
     const fields = s.field_changes.map((c) => c.field);
     for (const v of [
       s.status,
-      null,
       s.stop_id,
       s.base ? s.stop_id : null,
       s.new ? s.stop_id : null,
@@ -242,7 +241,7 @@ beforeAll(async () => {
   raw.closeSync();
   // The raw table holds every stop of either feed: unchanged ones compact
   // (base values NULL where equal to the new ones). S1's routes changed.
-  await con.run(`INSERT INTO raw_stops (action, trip_key, n_stop_id, n_stop_name,
+  await con.run(`INSERT INTO raw_stops (action, key, n_stop_id, n_stop_name,
       n_stop_lat, n_stop_lon, n_wheelchair_boarding) VALUES
     ('unchanged', 'S1', 'S1', 'Gare du Nord', '48.01', '2.01', ''),
     ('unchanged', 'U1', 'U1', 'Untouched', '48.02', '2.02', '')`);
@@ -821,7 +820,7 @@ describe('routes table SQL', () => {
   describe('a route detail', () => {
     beforeAll(async () => {
       // raw/routes.parquet: route 10's row changed; 4's didn't (no row).
-      await con.run(`CREATE TABLE raw_routes (action VARCHAR, trip_key VARCHAR, changed VARCHAR,
+      await con.run(`CREATE TABLE raw_routes (action VARCHAR, key VARCHAR, changed VARCHAR,
         b_route_id VARCHAR, n_route_id VARCHAR, b_route_color VARCHAR, n_route_color VARCHAR,
         b_route_long_name VARCHAR, n_route_long_name VARCHAR)`);
       await con.run(`INSERT INTO raw_routes VALUES

@@ -37,9 +37,7 @@ describe('isWholeDownloadFile', () => {
     expect(isWholeDownloadFile(url('analysis/routes.parquet') + '?v=2')).toBe(
       true,
     );
-    expect(isWholeDownloadFile(url('analysis/service_dates.parquet'))).toBe(
-      true,
-    );
+    expect(isWholeDownloadFile(url('analysis/stops.parquet'))).toBe(true);
     expect(isWholeDownloadFile(url('raw/shapes.parquet'))).toBe(false);
     expect(isWholeDownloadFile(url('views/trips/base.parquet'))).toBe(false);
   });

@@ -1,58 +1,85 @@
 'use client';
 
 /**
- * The calendar page's tables: the analysis (analysis/services.parquet,
- * analysis/service_dates.parquet) and the calendar raw tables holding the services'
- * rows, registered once per URL and queried together (lib/calendar-query).
+ * The calendar page's tables: the calendar.txt, calendar_dates.txt and
+ * trips.txt raw tables, and the services analysis derived from them once per
+ * page load (lib/calendar-derive), queried together (lib/calendar-query).
  */
 
 import { diffFileUrl } from './datasets';
-import { parquetView, runQueued } from './duckdb-client';
+import { derivedTable, parquetView, runQueued } from './duckdb-client';
 import { type CalendarViews, serviceRowsQueries } from './calendar-query';
+import {
+  type CalendarRawViews,
+  activeDatesTableSql,
+  serviceDatesTableSql,
+  servicesTableSql,
+} from './calendar-derive';
 import { serviceDiffFromRows } from './calendar-rows';
 import type { CalendarDiff, ServiceDiff } from './entity-diff-types';
 import type { SqlQuery } from './map-table-query';
-import { type MapTableResult, mapTableUrl, useViewsQuery } from './useMapTable';
+import { type MapTableResult, useViewsQuery } from './useMapTable';
 
+/** The raw tables' URLs; null where neither feed has the file. */
 export interface CalendarUrls {
-  days: string;
-  services: string;
   calendar: string | null;
   dates: string | null;
+  trips: string | null;
 }
 
 /**
- * The calendar's table URLs, or null for an older build (its tables held
- * the services' rows; rebuild it).
+ * The calendar's raw table URLs, or null for an older build (it stored the
+ * services analysis instead of naming the trips table; rebuild it).
  */
 export function calendarUrls(
   datasetId: string,
   calendar: CalendarDiff,
 ): CalendarUrls | null {
-  if (calendar.calendar_rows_file === undefined) return null;
+  if (calendar.trips_rows_file === undefined) return null;
   const raw = (file: string | null | undefined): string | null =>
     file ? diffFileUrl(datasetId, file) : null;
   return {
-    days: mapTableUrl(datasetId, calendar.tables.days),
-    services: mapTableUrl(datasetId, calendar.tables.services),
     calendar: raw(calendar.calendar_rows_file),
     dates: raw(calendar.calendar_dates_rows_file),
+    trips: raw(calendar.trips_rows_file),
   };
 }
 
 /** Identifies the tables (for re-running queries). */
 export function calendarKey(u: CalendarUrls): string {
-  return [u.days, u.services, u.calendar ?? '', u.dates ?? ''].join('\n');
+  return [u.calendar ?? '', u.dates ?? '', u.trips ?? ''].join('\n');
 }
 
+/**
+ * The raw views and the derived services and days tables. The trips table
+ * is large (IDFM: 14 MB) and read by ranges, a few columns of it.
+ */
 export async function calendarViews(u: CalendarUrls): Promise<CalendarViews> {
-  const view = (url: string | null): Promise<string | null> =>
-    url == null ? Promise.resolve(null) : parquetView(url);
-  const [days, services, calendar, dates] = await Promise.all([
-    parquetView(u.days),
-    parquetView(u.services),
+  const view = (url: string | null, read?: 'ranged'): Promise<string | null> =>
+    url == null ? Promise.resolve(null) : parquetView(url, { read });
+  const [calendar, dates, trips] = await Promise.all([
     view(u.calendar),
     view(u.dates),
+    view(u.trips, 'ranged'),
+  ]);
+  const raw: CalendarRawViews = { calendar, dates, trips };
+  const key = calendarKey(u);
+  const active = await derivedTable(`calendar-active|${key}`, (name) =>
+    Promise.resolve({ sql: activeDatesTableSql(raw, name), params: [] }),
+  );
+  const [services, days] = await Promise.all([
+    derivedTable(`calendar-services|${key}`, (name) =>
+      Promise.resolve({
+        sql: servicesTableSql(raw, active, name),
+        params: [],
+      }),
+    ),
+    derivedTable(`calendar-days|${key}`, (name) =>
+      Promise.resolve({
+        sql: serviceDatesTableSql(raw, active, name),
+        params: [],
+      }),
+    ),
   ]);
   return { days, services, calendar, dates };
 }

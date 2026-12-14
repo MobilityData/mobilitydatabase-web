@@ -1,6 +1,6 @@
 /**
- * A service put back together from the calendar analysis tables
- * (analysis/services.parquet, analysis/service_dates.parquet) and the calendar raw
+ * A service put back together from the services analysis tables (derived
+ * from the raw tables: lib/calendar-derive) and the calendar raw
  * tables (raw/calendar.parquet, raw/calendar_dates.parquet: every row of
  * either feed, unchanged ones compact: base values NULL where equal to the
  * new ones). The analysis stores results only, the raw tables the rows.
@@ -146,7 +146,7 @@ export function reasonDetail(
 
 // ── Services ───────────────────────────────────────────────────────
 
-/** What a services.parquet row says of one feed (null: not in that feed). */
+/** What a services table row says of one feed (null: not in that feed). */
 export interface ServiceSide {
   activeDays: number;
   first: GtfsDate | null;
@@ -181,13 +181,13 @@ export function patternSnapshot(
 
 /** One service's rows, as the calendar queries read them. */
 export interface ServiceRows {
-  /** Its services.parquet row (route lists as to_json text or arrays). */
+  /** Its services table row (route lists as to_json text or arrays). */
   service: Row;
   /** Its raw calendar.txt row (cal_action, b_/n_ fields), if any. */
   calendar: Row | null;
   /** Its raw calendar_dates.txt rows (date, exc_action, b_/n_exception_type). */
   exceptions: Row[];
-  /** Its days.parquet rows (date, change). */
+  /** Its days table rows (date, change). */
   days: Row[];
 }
 

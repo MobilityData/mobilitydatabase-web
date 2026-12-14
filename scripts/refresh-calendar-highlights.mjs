@@ -2,8 +2,8 @@
 /**
  * Recompute the services section's notable highlights of built datasets,
  * without rebuilding them: puts every service's full record back together
- * from the services analysis tables and the calendar raw tables
- * (lib/calendar-rows), reads the day counts / coverage from
+ * from the calendar raw tables and the services analysis derived from them
+ * (lib/calendar-derive, lib/calendar-rows), reads the day counts / coverage from
  * analysis/services.json, runs the same rules as the build
  * (src/app/screens/GtfsDiffToolV2/lib/calendar-overview-highlights.ts), and
  * writes highlights/services.json (analysis/services.json keeps its path).
@@ -34,6 +34,9 @@ const { calendarOverviewHighlights } = await import(
   new URL('calendar-overview-highlights.ts', LIB).href
 );
 const { serviceRowsQueries } = await import(new URL('calendar-query.ts', LIB).href);
+const { activeDatesTableSql, serviceDatesTableSql, servicesTableSql } = await import(
+  new URL('calendar-derive.ts', LIB).href
+);
 const { serviceDiffFromRows } = await import(new URL('calendar-rows.ts', LIB).href);
 
 function sqlString(s) {
@@ -51,7 +54,7 @@ function byService(rows) {
   return out;
 }
 
-/** Every service's full record (ServiceDiff), from the services analysis tables and raw tables. */
+/** Every service's full record (ServiceDiff), from the raw tables and the analysis derived from them. */
 async function readServices(datasetDir, calendar) {
   const instance = await DuckDBInstance.create(':memory:');
   const con = await instance.connect();
@@ -61,12 +64,15 @@ async function readServices(datasetDir, calendar) {
       await con.run(`CREATE VIEW ${name} AS SELECT * FROM read_parquet(${sqlString(join(datasetDir, rel))})`);
       return name;
     };
-    const views = {
-      services: await register('services', calendar.tables.services.path),
-      days: await register('days', calendar.tables.days.path),
+    const raw = {
       calendar: await register('raw_calendar', calendar.calendar_rows_file),
       dates: await register('raw_dates', calendar.calendar_dates_rows_file),
+      trips: await register('raw_trips', calendar.trips_rows_file),
     };
+    await con.run(activeDatesTableSql(raw, 'active'));
+    await con.run(servicesTableSql(raw, 'active', 'services'));
+    await con.run(serviceDatesTableSql(raw, 'active', 'days'));
+    const views = { services: 'services', days: 'days', calendar: raw.calendar, dates: raw.dates };
     const q = serviceRowsQueries(views, null);
     const read = async ({ sql }) => (await con.runAndReadAll(sql)).getRowObjectsJS();
     const [services, calendars, exceptions, days] = await Promise.all([
@@ -103,7 +109,7 @@ for (const id of datasets) {
   const dir = join(DATA_DIR, id);
   const file = join(dir, ANALYSIS_FILES.services);
   const calendar = JSON.parse(readFileSync(file, 'utf8'));
-  if (calendar.calendar_rows_file === undefined)
+  if (calendar.trips_rows_file === undefined)
     throw new Error(`${id}: older services layout, rebuild it (--only entity,report)`);
   const services = await readServices(dir, calendar);
   const highlights = calendarOverviewHighlights({

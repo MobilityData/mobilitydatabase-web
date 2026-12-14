@@ -1,7 +1,7 @@
 {
   "schema": 4,
   "dataset": "mbta-pathways-demo",
-  "generated_at": "2026-11-18T14:16:51.011Z",
+  "generated_at": "2026-11-20T12:46:15.269Z",
   "feeds": {
     "base": {
       "file": "base.zip",
@@ -42,7 +42,7 @@
         "file": "stops.txt",
         "path": "raw/stops.parquet",
         "rows": 126,
-        "bytes": 16430,
+        "bytes": 15887,
         "columns": [
           "stop_id",
           "stop_code",
@@ -71,11 +71,12 @@
           "id_only": 0,
           "unchanged": 123
         },
-        "compact_unchanged": true,
         "key_column": "stop_id",
         "key_columns": [
           "stop_id"
-        ]
+        ],
+        "extra_columns": [],
+        "compact_unchanged": true
       }
     },
     {
@@ -101,7 +102,7 @@
         "file": "levels.txt",
         "path": "raw/levels.parquet",
         "rows": 1,
-        "bytes": 2768,
+        "bytes": 2342,
         "columns": [
           "level_id",
           "level_index",
@@ -115,11 +116,12 @@
           "id_only": 0,
           "unchanged": 9
         },
-        "unchanged_omitted": true,
         "key_column": "level_id",
         "key_columns": [
           "level_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -145,7 +147,7 @@
         "file": "pathways.txt",
         "path": "raw/pathways.parquet",
         "rows": 135,
-        "bytes": 14566,
+        "bytes": 14062,
         "columns": [
           "pathway_id",
           "from_stop_id",
@@ -171,11 +173,12 @@
           "id_only": 0,
           "unchanged": 245
         },
-        "unchanged_omitted": true,
         "key_column": "pathway_id",
         "key_columns": [
           "pathway_id"
-        ]
+        ],
+        "extra_columns": [],
+        "unchanged_omitted": true
       }
     },
     {
@@ -247,7 +250,7 @@
   },
   "metadata": {
     "schema_version": "2.1.0-poc",
-    "generated_at": "2026-11-18T14:16:49.781Z",
+    "generated_at": "2026-11-20T12:46:14.268Z",
     "base_feed": {
       "source": "base.zip"
     },

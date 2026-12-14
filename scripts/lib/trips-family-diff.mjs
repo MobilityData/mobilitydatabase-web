@@ -205,9 +205,9 @@ export async function openTripsFamilyDiff({ store, baseFeed, newFeed, lineOf, pa
           route_id: t?.route_id ?? null,
           service_id: t?.service_id ?? null,
           direction_id: t?.direction_id ?? null,
-          trip_key: newId ?? baseId,
-          base_trip_id: baseId,
-          new_trip_id: newId,
+          key: newId ?? baseId,
+          base_key: baseId,
+          new_key: newId,
         };
       };
 
@@ -223,7 +223,7 @@ export async function openTripsFamilyDiff({ store, baseFeed, newFeed, lineOf, pa
           e.base = b;
           if (!n) {
             e.action = 'deleted';
-            fc.emit('deleted', b, null, { ...ctxOf(k, b.trip_id, null), seq: 0 });
+            fc.emit('deleted', b, null, ctxOf(k, b.trip_id, null));
             continue;
           }
           consumed.add(k);
@@ -231,14 +231,14 @@ export async function openTripsFamilyDiff({ store, baseFeed, newFeed, lineOf, pa
           const { action, changes } = fc.compare(b, n);
           e.action = action;
           e.changes = changes;
-          fc.emit(action, b, n, { ...ctxOf(k, b.trip_id, n.trip_id), seq: 0 }, changes);
+          fc.emit(action, b, n, ctxOf(k, b.trip_id, n.trip_id), changes);
         }
         for (const n of sides.new.trips) {
           if (consumed.has(n.trip_id)) continue;
           const e = tripEntry(n.trip_id);
           e.new = n;
           e.action = 'added';
-          fc.emit('added', null, n, { ...ctxOf(n.trip_id, null, n.trip_id), seq: 0 });
+          fc.emit('added', null, n, ctxOf(n.trip_id, null, n.trip_id));
         }
       }
 
@@ -285,18 +285,18 @@ export async function openTripsFamilyDiff({ store, baseFeed, newFeed, lineOf, pa
           const k = keyOf(b.trip_id);
           const n = newByKey.get(fkey(k, b));
           if (!n) {
-            fc.emit('deleted', b, null, { ...ctxOf(k, b.trip_id, null), seq: 0 });
+            fc.emit('deleted', b, null, ctxOf(k, b.trip_id, null));
             childCount(k, 'frequencies.txt', 'deleted');
             continue;
           }
           consumed.add(fkey(k, b));
           const { action, changes } = fc.compare(b, n);
-          fc.emit(action, b, n, { ...ctxOf(k, b.trip_id, n.trip_id), seq: 0 }, changes);
+          fc.emit(action, b, n, ctxOf(k, b.trip_id, n.trip_id), changes);
           childCount(k, 'frequencies.txt', action);
         }
         for (const n of newRows) {
           if (consumed.has(fkey(n.trip_id, n))) continue;
-          fc.emit('added', null, n, { ...ctxOf(n.trip_id, null, n.trip_id), seq: 0 });
+          fc.emit('added', null, n, ctxOf(n.trip_id, null, n.trip_id));
           childCount(n.trip_id, 'frequencies.txt', 'added');
         }
       }

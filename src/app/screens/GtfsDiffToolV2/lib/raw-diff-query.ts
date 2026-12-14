@@ -32,8 +32,8 @@ export const DEFAULT_ACTIONS: RawAction[] = ['added', 'deleted', 'modified'];
 export interface RawDiffFilters {
   actions: RawAction[];
   routeId?: string | null;
-  /** Matches the base or new trip_id (substring, case-insensitive). */
-  tripId?: string;
+  /** Matches the row's key, base or new (substring, case-insensitive). */
+  keySearch?: string;
   /** Exact stop_id, base or new (stop_times only). */
   stopId?: string;
   /** Rows where this column changed. */
@@ -42,7 +42,7 @@ export interface RawDiffFilters {
   search?: string;
   /** A named rider-facing regression (fixed SQL, see RAW_PREDICATES). */
   predicate?: RawPredicate | null;
-  /** Exact key (trip_key column: trip_id, service_id…), base or new. */
+  /** Exact key (the key column: trip_id, service_id…), base or new. */
   keyId?: string | null;
 }
 
@@ -98,17 +98,20 @@ export function predicateSql(
 }
 
 export interface RawDiffSort {
-  /** A GTFS column, or 'route_id' / 'trip_key' / 'action'. */
+  /** A GTFS column, 'key', 'action', or an extra column the table has. */
   column: string;
   desc: boolean;
 }
 
 export interface RawDiffRow {
   action: RawAction;
+  /** The entity the row belongs to (the table's key_column value). */
+  key: string | null;
+  base_key: string | null;
+  new_key: string | null;
+  /** Extra columns: null in a table without them. */
   route_id: string | null;
   service_id: string | null;
-  base_trip_id: string | null;
-  new_trip_id: string | null;
   seq: number | null;
   base_line: number | null;
   new_line: number | null;
@@ -124,8 +127,29 @@ export interface SqlQuery {
   params: string[];
 }
 
+/**
+ * Columns only some raw tables have (scripts/lib/raw-diff-parquet.mjs
+ * EXTRA_COLUMNS): the trip's route, service and direction in the trip
+ * files, the position in the trip or shape.
+ */
+export const EXTRA_COLUMNS = [
+  'route_id',
+  'service_id',
+  'direction_id',
+  'seq',
+] as const;
+
+export type ExtraColumn = (typeof EXTRA_COLUMNS)[number];
+
+/** What the SQL needs to know of a raw table. */
+export interface RawTableShape {
+  /** GTFS columns (b_<col> / n_<col> pairs). */
+  columns: string[];
+  /** Extra columns the table has. */
+  extras: ExtraColumn[];
+}
+
 const IDENT = /^[A-Za-z0-9_]+$/;
-const META_SORT = new Set(['route_id', 'trip_key', 'action', 'service_id']);
 
 function q(name: string): string {
   if (!IDENT.test(name)) throw new Error(`Bad column name: ${name}`);
@@ -139,10 +163,15 @@ export function gtfsColumns(schema: string[]): string[] {
     .map((c) => c.slice(2));
 }
 
+/** Extra columns of a table, from its schema. */
+export function extraColumns(schema: string[]): ExtraColumn[] {
+  return EXTRA_COLUMNS.filter((c) => schema.includes(c));
+}
+
 /** WHERE clause; `withActions: false` leaves the action filter out (for per-action counts). */
 export function buildWhere(
   f: RawDiffFilters,
-  columns: string[],
+  { columns, extras }: RawTableShape,
   withActions = true,
 ): SqlQuery {
   const parts: string[] = [];
@@ -154,17 +183,17 @@ export function buildWhere(
       params.push(...f.actions);
     }
   }
-  if (f.routeId) {
+  if (f.routeId && extras.includes('route_id')) {
     parts.push('route_id = ?');
     params.push(f.routeId);
   }
-  const trip = f.tripId?.trim();
-  if (trip) {
-    parts.push('(base_trip_id ILIKE ? OR new_trip_id ILIKE ?)');
-    params.push(`%${trip}%`, `%${trip}%`);
+  const key = f.keySearch?.trim();
+  if (key) {
+    parts.push('(base_key ILIKE ? OR new_key ILIKE ?)');
+    params.push(`%${key}%`, `%${key}%`);
   }
   if (f.keyId) {
-    parts.push('(base_trip_id = ? OR new_trip_id = ?)');
+    parts.push('(base_key = ? OR new_key = ?)');
     params.push(f.keyId, f.keyId);
   }
   const stop = f.stopId?.trim();
@@ -186,30 +215,43 @@ export function buildWhere(
   return { sql: parts.length > 0 ? parts.join(' AND ') : 'TRUE', params };
 }
 
-function orderBy(sort: RawDiffSort | null, columns: string[]): string {
-  const fileOrder = 'route_id NULLS LAST, trip_key, seq';
-  if (sort == null) return fileOrder;
+/** The table's own order (raw-diff-parquet.mjs rawLayout). */
+function fileOrder(extras: ExtraColumn[]): string {
+  return [
+    ...(extras.includes('route_id') ? ['route_id NULLS LAST'] : []),
+    'key',
+    extras.includes('seq') ? 'seq' : 'coalesce(new_line, base_line)',
+  ].join(', ');
+}
+
+function orderBy(
+  sort: RawDiffSort | null,
+  { columns, extras }: RawTableShape,
+): string {
+  const order = fileOrder(extras);
+  if (sort == null) return order;
   const dir = sort.desc ? 'DESC' : 'ASC';
-  if (META_SORT.has(sort.column))
-    return `${q(sort.column)} ${dir} NULLS LAST, ${fileOrder}`;
-  if (!columns.includes(sort.column)) return fileOrder;
+  const meta: string[] = ['action', 'key', ...extras];
+  if (meta.includes(sort.column))
+    return `${q(sort.column)} ${dir} NULLS LAST, ${order}`;
+  if (!columns.includes(sort.column)) return order;
   const c = sort.column;
-  return `coalesce(${q(`n_${c}`)}, ${q(`b_${c}`)}) ${dir} NULLS LAST, ${fileOrder}`;
+  return `coalesce(${q(`n_${c}`)}, ${q(`b_${c}`)}) ${dir} NULLS LAST, ${order}`;
 }
 
 export function pageQuery(
   view: string,
   f: RawDiffFilters,
-  columns: string[],
+  table: RawTableShape,
   sort: RawDiffSort | null,
   offset: number,
   limit: number,
 ): SqlQuery {
-  const where = buildWhere(f, columns);
+  const where = buildWhere(f, table);
   const off = Math.max(0, Math.floor(offset));
   const lim = Math.max(1, Math.min(1000, Math.floor(limit)));
   return {
-    sql: `SELECT * FROM ${q(view)} WHERE ${where.sql} ORDER BY ${orderBy(sort, columns)} LIMIT ${lim} OFFSET ${off}`,
+    sql: `SELECT * FROM ${q(view)} WHERE ${where.sql} ORDER BY ${orderBy(sort, table)} LIMIT ${lim} OFFSET ${off}`,
     params: where.params,
   };
 }
@@ -218,9 +260,9 @@ export function pageQuery(
 export function countsQuery(
   view: string,
   f: RawDiffFilters,
-  columns: string[],
+  table: RawTableShape,
 ): SqlQuery {
-  const where = buildWhere(f, columns, false);
+  const where = buildWhere(f, table, false);
   return {
     sql: `SELECT action, count(*)::INTEGER AS n FROM ${q(view)} WHERE ${where.sql} GROUP BY action`,
     params: where.params,
@@ -234,15 +276,16 @@ export function countsQuery(
 export function columnStatsQuery(
   view: string,
   f: RawDiffFilters,
-  columns: string[],
+  table: RawTableShape,
 ): SqlQuery {
-  const where = buildWhere(f, columns, false);
+  const where = buildWhere(f, table, false);
   return {
     sql: `SELECT col, count(*)::INTEGER AS n FROM (SELECT unnest(string_split(changed, ',')) AS col FROM ${q(view)} WHERE ${where.sql} AND action = 'modified') GROUP BY col ORDER BY n DESC, col`,
     params: where.params,
   };
 }
 
+/** Route ids of a table with a route_id column. */
 export function routesQuery(view: string): string {
   return `SELECT DISTINCT route_id FROM ${q(view)} WHERE route_id IS NOT NULL ORDER BY route_id`;
 }
@@ -265,10 +308,11 @@ export function toRawDiffRow(
   const changed = str(r.changed);
   return {
     action: (str(r.action) ?? 'unchanged') as RawAction,
+    key: str(r.key),
+    base_key: str(r.base_key),
+    new_key: str(r.new_key),
     route_id: str(r.route_id),
     service_id: str(r.service_id),
-    base_trip_id: str(r.base_trip_id),
-    new_trip_id: str(r.new_trip_id),
     seq: num(r.seq),
     base_line: num(r.base_line),
     new_line: num(r.new_line),
