@@ -1,4 +1,5 @@
 import {
+  createMigrate,
   persistReducer,
   persistStore,
   FLUSH,
@@ -18,13 +19,19 @@ import createSagaMiddleware from '@redux-saga/core';
 import rootSaga from './saga/root-saga';
 
 import rootReducer from './reducers';
+import { NOT_PERSISTED, persistMigrations } from './persist-migrations';
 import { createReduxEnhancer } from '@sentry/nextjs';
 
 const persistConfig = {
   key: 'root',
-  version: 1,
+  version: 2,
   storage,
-  blacklist: ['userProfile.errors', 'userProfile.isRefreshingAccessToken'],
+  blacklist: [
+    'userProfile.errors',
+    'userProfile.isRefreshingAccessToken',
+    ...NOT_PERSISTED,
+  ],
+  migrate: createMigrate(persistMigrations, { debug: false }),
 };
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);
