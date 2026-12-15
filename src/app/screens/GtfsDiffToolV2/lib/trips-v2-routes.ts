@@ -119,14 +119,17 @@ export function tripsV6RouteHref(datasetId: string, routeId: string): string {
   return `/gtfs-diff-tool-v2/${datasetId}/trips-v6/${encodeURIComponent(routeId)}`;
 }
 
-/** The Trips view the report's links open (summary, highlights, routes). */
-export const DEFAULT_TRIPS_VIEW: TripsView = 'trips-v5';
+/**
+ * The Trips view every link opens unless it names another (summary,
+ * highlights, routes, the /trips entity page).
+ */
+export const DEFAULT_TRIPS_VIEW: TripsView = 'trips-v6';
 
 /**
- * /gtfs-diff-tool-v2/<dataset>/trips-v2/<route_id>?day=…&dir=…, carrying the
+ * /gtfs-diff-tool-v2/<dataset>/<view>/<route_id>?day=…&dir=…, carrying the
  * list's filters so "All routes" restores the list as it was. In Trips v6
- * /trips-v6/<route_id> is the route's calendar, its day page being
- * /trips-v6/<route_id>/detail?day=….
+ * (the default view) /trips-v6/<route_id> is the route's calendar, opened
+ * when no day is given; its day page is /trips-v6/<route_id>/detail?day=….
  */
 export function tripsRouteHref(
   datasetId: string,
@@ -142,8 +145,10 @@ export function tripsRouteHref(
   if (opts.day) params.set('day', opts.day);
   if (opts.dir != null) params.set('dir', opts.dir);
   if (opts.filters) writeRouteFilters(params, opts.filters);
+  const view = opts.view ?? DEFAULT_TRIPS_VIEW;
+  if (view === 'trips-v6' && !opts.day)
+    return tripsV6RouteHref(datasetId, routeId);
   const qs = params.toString();
-  const view = opts.view ?? 'trips-v2';
   const page = view === 'trips-v6' ? '/detail' : '';
   return `/gtfs-diff-tool-v2/${datasetId}/${view}/${encodeURIComponent(routeId)}${page}${qs ? `?${qs}` : ''}`;
 }
@@ -153,7 +158,7 @@ export function tripsListHref(
   datasetId: string,
   day?: string | null,
   filters?: RouteRowFilters,
-  view: TripsView = 'trips-v2',
+  view: TripsView = DEFAULT_TRIPS_VIEW,
 ): string {
   const params = new URLSearchParams();
   if (day) params.set('day', day);

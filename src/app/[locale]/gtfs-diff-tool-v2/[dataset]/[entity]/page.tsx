@@ -6,6 +6,7 @@ import { type Locale, routing } from '../../../../../i18n/routing';
 import { redirect } from '../../../../../i18n/navigation';
 import GtfsDiffToolV2 from '../../../../screens/GtfsDiffToolV2';
 import RoutesV2Screen from '../../../../screens/GtfsDiffToolV2/components/routes-v2/RoutesV2Screen';
+import { tripsListHref } from '../../../../screens/GtfsDiffToolV2/lib/trips-v2-routes';
 import {
   PATHWAYS_SECTION,
   type ReportSection,
@@ -85,6 +86,9 @@ export default async function GtfsDiffEntityPage({
     }
     notFound();
   }
+  // Trips open in the default Trips view (v6); the browser keeps the hash.
+  if (section.id === 'trips' && dataset.files.trips)
+    redirect({ href: tripsListHref(id), locale });
   // Routes is the map workspace; the original page is at routes-v1.
   if (section.id === 'routes')
     return <RoutesV2Screen dataset={dataset} report={report} />;

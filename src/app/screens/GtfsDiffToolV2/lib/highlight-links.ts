@@ -24,7 +24,7 @@ export function highlightsHref(datasetId: string): string {
 
 /**
  * The highlight section's page (lib/sections sectionPageId: services on the
- * Service Dates page); trips open in the default Trips view (v5).
+ * Service Dates page); trips open in the default Trips view (v6).
  */
 export function sectionPageHref(datasetId: string, section: string): string {
   if (section === 'trips')

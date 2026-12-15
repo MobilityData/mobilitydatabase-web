@@ -6,6 +6,7 @@ import {
   isV5Style,
   parseRouteFilters,
   scopeDayToRoute,
+  DEFAULT_TRIPS_VIEW,
   tripsListHref,
   tripsRouteHref,
   tripsV6RouteHref,
@@ -105,22 +106,36 @@ describe('route row filters', () => {
 
 describe('route page', () => {
   it('builds route and list links that keep the day', () => {
+    const view = 'trips-v2';
     expect(
-      tripsRouteHref('mbta', 'Green-B', { day: '20260901', dir: '0' }),
+      tripsRouteHref('mbta', 'Green-B', { day: '20260901', dir: '0', view }),
     ).toBe('/gtfs-diff-tool-v2/mbta/trips-v2/Green-B?day=20260901&dir=0');
-    expect(tripsRouteHref('mbta', 'a/b')).toBe(
+    expect(tripsRouteHref('mbta', 'a/b', { view })).toBe(
       '/gtfs-diff-tool-v2/mbta/trips-v2/a%2Fb',
     );
-    expect(tripsListHref('mbta', '20260901')).toBe(
+    expect(tripsListHref('mbta', '20260901', undefined, view)).toBe(
       '/gtfs-diff-tool-v2/mbta/trips-v2?day=20260901',
     );
     const filters = { verdicts: ['retimed' as const], search: 'M1' };
-    expect(tripsRouteHref('mbta', 'M1', { day: '20260901', filters })).toBe(
+    expect(
+      tripsRouteHref('mbta', 'M1', { day: '20260901', filters, view }),
+    ).toBe(
       '/gtfs-diff-tool-v2/mbta/trips-v2/M1?day=20260901&change=retimed&q=M1',
     );
-    expect(tripsListHref('mbta', '20260901', filters)).toBe(
+    expect(tripsListHref('mbta', '20260901', filters, view)).toBe(
       '/gtfs-diff-tool-v2/mbta/trips-v2?day=20260901&change=retimed&q=M1',
     );
+  });
+
+  it('defaults to Trips v6: route calendar without a day', () => {
+    expect(DEFAULT_TRIPS_VIEW).toBe('trips-v6');
+    expect(tripsRouteHref('mbta', 'a/b')).toBe(
+      '/gtfs-diff-tool-v2/mbta/trips-v6/a%2Fb',
+    );
+    expect(tripsRouteHref('mbta', '1', { day: '20260901' })).toBe(
+      '/gtfs-diff-tool-v2/mbta/trips-v6/1/detail?day=20260901',
+    );
+    expect(tripsListHref('mbta')).toBe('/gtfs-diff-tool-v2/mbta/trips-v6');
   });
 
   it('links Trips v6 routes to their calendar and day page', () => {
