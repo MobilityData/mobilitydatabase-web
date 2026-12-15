@@ -4,6 +4,8 @@ import type {
   FeatureSupport,
   GtfsFieldMeta,
   RecentAdoption,
+  StatusChange,
+  UpdateEvent,
 } from '../components/types';
 
 /**
@@ -17,9 +19,9 @@ import type {
 export const RECENT_ADOPTION_WINDOW_MONTHS = 6;
 
 /**
- * Statuses that mean the consumer actually reads the feature. Deliberately
- * wider than `isStatusSupported` (which backs the category progress bars):
- * going from "N/A" to "Some fields are ignored" is still an adoption.
+ * Statuses that mean the consumer actually reads the feature, even partly:
+ * going from "N/A" to "Some fields are ignored" is still an adoption. Also
+ * backs the per-category counts.
  */
 export function isAdoptedStatus(raw: string): boolean {
   const normalized = raw.toLowerCase().trim();
@@ -33,6 +35,24 @@ export function isAdoptedStatus(raw: string): boolean {
 /** Normalizes a consumer id so sheet tabs can disagree on case and spacing. */
 export function normalizeConsumerKey(id: string): string {
   return id.toLowerCase().replace(/\s+/g, '');
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Parses the `updates_history` cell ("2025-11-23, 2026-10-28") into sorted,
+ * unique ISO dates. Falls back to `last_update` when the cell is empty, so a
+ * consumer always has a first-contribution date when the sheet has any date.
+ */
+export function parseUpdateHistory(value: string, fallback: string): string[] {
+  const dates = value
+    .split(/[,;\s]+/)
+    .map((part) => part.trim())
+    .filter((part) => ISO_DATE.test(part));
+  if (dates.length === 0 && ISO_DATE.test(fallback.trim())) {
+    dates.push(fallback.trim());
+  }
+  return [...new Set(dates)].sort();
 }
 
 /** Fallback display name for a consumer with no `consumer_public_label`. */
@@ -55,12 +75,14 @@ export function buildConsumers(
     seen.add(key);
 
     const label = (row.consumer_public_label ?? '').trim();
+    const lastUpdate = (row.last_update ?? '').trim();
     consumers.push({
       id,
       name: label !== '' ? label : titleCaseFromId(id),
       type: (row.type ?? '').trim(),
-      lastUpdate: (row.last_update ?? '').trim(),
+      lastUpdate,
       logoUrl: (row.logo_url ?? '').trim(),
+      updates: parseUpdateHistory(row.updates_history ?? '', lastUpdate),
     });
   }
 
@@ -303,4 +325,87 @@ export function recentAdoptionKey(
   featureName: string,
 ): string {
   return `${normalizeConsumerKey(consumerId)}|${featureName.toLowerCase()}`;
+}
+
+/**
+ * The "Recent updates" list: one event per consumer and date, built from the
+ * consumers tab (`updates_history` dates after the first, i.e. data refreshes,
+ * not the first contribution) and from status changes between consecutive
+ * snapshots of the history tab. Newest first.
+ */
+export function buildUpdateEvents(
+  consumers: Consumer[],
+  historyRows: Array<Record<string, string>>,
+): UpdateEvent[] {
+  const byKey = new Map<string, Consumer>();
+  for (const consumer of consumers) {
+    byKey.set(normalizeConsumerKey(consumer.id), consumer);
+  }
+
+  const events = new Map<string, UpdateEvent>();
+  const eventFor = (consumerId: string, date: string): UpdateEvent => {
+    const key = `${consumerId}|${date}`;
+    let event = events.get(key);
+    if (event === undefined) {
+      event = { consumerId, date, changes: [] };
+      events.set(key, event);
+    }
+    return event;
+  };
+
+  for (const consumer of consumers) {
+    for (const date of consumer.updates.slice(1)) eventFor(consumer.id, date);
+  }
+
+  const snapshots = new Map<
+    string,
+    {
+      consumerId: string;
+      featureName: string;
+      entries: Array<{ date: string; use: string }>;
+    }
+  >();
+  for (const row of historyRows) {
+    const consumer = byKey.get(normalizeConsumerKey(row.consumer ?? ''));
+    const featureName = (row.Feature ?? '').trim();
+    const date = (row.date ?? '').trim();
+    if (consumer === undefined || featureName === '' || !ISO_DATE.test(date))
+      continue;
+    const key = `${consumer.id}|${featureName.toLowerCase()}`;
+    const entry = { date, use: (row.use ?? '').trim() };
+    const bucket = snapshots.get(key);
+    if (bucket === undefined) {
+      snapshots.set(key, {
+        consumerId: consumer.id,
+        featureName,
+        entries: [entry],
+      });
+    } else {
+      bucket.entries.push(entry);
+    }
+  }
+
+  for (const { consumerId, featureName, entries } of snapshots.values()) {
+    entries.sort((a, b) => a.date.localeCompare(b.date));
+    for (let i = 1; i < entries.length; i++) {
+      const from = entries[i - 1].use;
+      const to = entries[i].use;
+      if (from.toLowerCase() === to.toLowerCase()) continue;
+      const change: StatusChange = {
+        featureName,
+        from,
+        to,
+        adopted: isAdoptedStatus(to) && !isAdoptedStatus(from),
+      };
+      eventFor(consumerId, entries[i].date).changes.push(change);
+    }
+  }
+
+  const nameOf = (id: string): string =>
+    consumers.find((consumer) => consumer.id === id)?.name ?? id;
+  return [...events.values()].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      nameOf(a.consumerId).localeCompare(nameOf(b.consumerId)),
+  );
 }

@@ -3,8 +3,10 @@ import {
   buildFeatures,
   buildFields,
   buildRecentAdoptions,
+  buildUpdateEvents,
   collectConsumerTypes,
   orderConsumersByFeatureColumns,
+  parseUpdateHistory,
   resolveConsumerColumns,
 } from './trackerSheet';
 import { parseCSVText } from './csv';
@@ -306,5 +308,100 @@ describe('buildRecentAdoptions', () => {
         now,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('parseUpdateHistory', () => {
+  it('parses, sorts and dedupes the dates', () => {
+    expect(
+      parseUpdateHistory('2026-10-28, 2025-11-23,2026-10-28', '2026-10-28'),
+    ).toEqual(['2025-11-23', '2026-10-28']);
+  });
+
+  it('falls back to last_update and ignores junk', () => {
+    expect(parseUpdateHistory('', '2026-03-06')).toEqual(['2026-03-06']);
+    expect(parseUpdateHistory('soon', '')).toEqual([]);
+  });
+});
+
+describe('buildUpdateEvents', () => {
+  const consumers = buildConsumers([
+    {
+      consumer: 'transitapp',
+      consumer_public_label: 'Transit',
+      last_update: '2026-10-28',
+      updates_history: '2025-11-23, 2026-10-28',
+    },
+    {
+      consumer: 'Google',
+      last_update: '2026-05-08',
+      updates_history: '2026-05-08',
+    },
+  ]);
+
+  it('lists data refreshes and status changes, newest first, skipping first contributions', () => {
+    const events = buildUpdateEvents(consumers, [
+      {
+        consumer: 'transitapp',
+        Feature: 'Stop Access',
+        date: '2025-11-23',
+        use: 'Integration planned',
+      },
+      {
+        consumer: 'transitapp',
+        Feature: 'Stop Access',
+        date: '2026-10-28',
+        use: 'YES - for every feed',
+      },
+      {
+        consumer: 'transitapp',
+        Feature: 'Cars Allowed',
+        date: '2025-11-23',
+        use: 'N/A',
+      },
+      {
+        consumer: 'transitapp',
+        Feature: 'Cars Allowed',
+        date: '2026-10-28',
+        use: 'NO - Integration not planned',
+      },
+      {
+        consumer: 'TransitApp',
+        Feature: 'Shapes',
+        date: '2025-11-23',
+        use: 'YES - for every feed',
+      },
+      {
+        consumer: 'transitapp',
+        Feature: 'Shapes',
+        date: '2026-10-28',
+        use: 'yes - for every feed',
+      },
+      {
+        consumer: 'unknown',
+        Feature: 'Shapes',
+        date: '2026-10-28',
+        use: 'YES',
+      },
+      { consumer: 'Google', Feature: 'Shapes', date: '2026-05-08', use: 'YES' },
+    ]);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].consumerId).toBe('transitapp');
+    expect(events[0].date).toBe('2026-10-28');
+    expect(events[0].changes).toEqual([
+      {
+        featureName: 'Stop Access',
+        from: 'Integration planned',
+        to: 'YES - for every feed',
+        adopted: true,
+      },
+      {
+        featureName: 'Cars Allowed',
+        from: 'N/A',
+        to: 'NO - Integration not planned',
+        adopted: false,
+      },
+    ]);
   });
 });

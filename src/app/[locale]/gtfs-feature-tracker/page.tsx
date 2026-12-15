@@ -38,7 +38,7 @@ export default async function GtfsFeatureTrackerPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const { features, consumers, fields, recentAdoptions } =
+  const { features, consumers, fields, recentAdoptions, updates } =
     await fetchTrackerData();
 
   return (
@@ -47,6 +47,7 @@ export default async function GtfsFeatureTrackerPage({
       consumers={consumers}
       fields={fields}
       recentAdoptions={recentAdoptions}
+      updates={updates}
     />
   );
 }

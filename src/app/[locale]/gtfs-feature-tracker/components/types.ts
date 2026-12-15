@@ -36,6 +36,7 @@ export interface GtfsFeatureTrackerProps {
   consumers: Consumer[];
   fields: GtfsFieldMeta[];
   recentAdoptions: RecentAdoption[];
+  updates: UpdateEvent[];
 }
 
 export interface Consumer {
@@ -47,6 +48,11 @@ export interface Consumer {
   lastUpdate: string;
   /** Absolute logo URL from the `logo_url` column. Empty when the sheet has none. */
   logoUrl: string;
+  /**
+   * Sorted ISO dates from `updates_history`. The first one is the date of
+   * first contribution, which orders the consumer picker.
+   */
+  updates: string[];
 }
 
 /**
@@ -72,6 +78,24 @@ export interface RecentAdoption {
   date: string;
 }
 
+/** A status change between two snapshots of the history tab. */
+export interface StatusChange {
+  featureName: string;
+  /** Raw statuses from the sheet. */
+  from: string;
+  to: string;
+  /** True when the change crosses into an adopted status. */
+  adopted: boolean;
+}
+
+/** One entry of the "Recent updates" list: a consumer refreshed its data. */
+export interface UpdateEvent {
+  consumerId: string;
+  /** ISO date. */
+  date: string;
+  changes: StatusChange[];
+}
+
 export interface FeatureSupport {
   /** Raw status from the sheet (e.g. "YES - for every feed", "Some fields are ignored") */
   rawStatus: string;
@@ -91,4 +115,5 @@ export interface TrackerData {
   consumers: Consumer[];
   fields: GtfsFieldMeta[];
   recentAdoptions: RecentAdoption[];
+  updates: UpdateEvent[];
 }

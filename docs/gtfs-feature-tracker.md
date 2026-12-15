@@ -8,7 +8,21 @@ Route code: `src/app/[locale]/gtfs-feature-tracker/`
 
 - `lib/fetchTrackerData.ts` — tab URLs, fetching, assembly
 - `lib/trackerSheet.ts` — the pure sheet → view-model transformations
+- `lib/trackerView.ts` — comparison defaults, picker grouping, row filters
+- `lib/status.ts` — the status vocabulary and its five display levels
 - `lib/csv.ts` — RFC-4180 CSV parser
+
+## Layout
+
+Two tabs. **Features** shows every consumer as a tile, grouped by `type`, and a
+side-by-side comparison of up to 4 of them (3 on tablets, 2 on phones). It opens on
+the first two consumers of the largest category, ordered by date of first
+contribution. Cells are icons only: clicking an icon shows the status, and an "i"
+next to it opens the consumer's note. **About** holds the data note, the gtfs.org
+link, the icon legend, "Add a consumer" and the recent updates.
+
+Feature anchors (`/gtfs-feature-tracker#stops`) still open the Features tab on that
+row.
 
 ## Freshness
 
@@ -30,10 +44,10 @@ All four are tabs of the same spreadsheet, published through
 | -------------------- | -------- | ------------------------------------------------ |
 | `Feature`            | yes      | Row label, and the anchor `/feeds` deep-links to |
 | `Type`               | yes      | Category heading; blank falls back to `Other`    |
-| `Description`        | no       | Shown under the feature name                     |
+| `Description`        | no       | Searchable; not displayed                        |
 | `documentation_url`  | no       | Spec link; overrides the built-in `DOCS_URL_MAP` |
 | `{consumer}_use`     | yes      | Support status for that consumer                 |
-| `{consumer}_details` | no       | Free-form note shown under the status            |
+| `{consumer}_details` | no       | Note opened from the "i" next to the status      |
 
 Category sections appear in the order the rows first use them, so moving a row can
 move a whole section.
@@ -43,30 +57,40 @@ spaces. If `{consumer}_details` is missing or misspelled, the column immediately
 after `{consumer}_use` is used instead, as long as it ends in `_details` and no
 other consumer owns it. (The sheet currently ships `Pantorgaph_details`.)
 
-Status strings understood today:
+Status strings understood today, and the icon level each one gets:
 
-| Value                          | Rendered as                |
-| ------------------------------ | -------------------------- |
-| `YES - for every feed`         | Every feed                 |
-| `YES - for some feeds`         | Some feeds                 |
-| `Some fields are ignored`      | Some fields ignored        |
-| `Partial integration`          | Partial integration        |
-| `Integration planned`          | Planned                    |
-| `Test in progress`             | Test in progress           |
-| `NO - Integration not planned` | No                         |
-| `N/A`, blank, anything else    | Shown verbatim, or Unknown |
+| Value                          | Text                          | Icon level     |
+| ------------------------------ | ----------------------------- | -------------- |
+| `YES - for every feed`         | Every feed                    | Full           |
+| `YES - for some feeds`         | Some feeds                    | Partial        |
+| `Some fields are ignored`      | Some fields ignored           | Partial        |
+| `Partial integration`          | Partial integration           | Partial        |
+| `Integration planned`          | Planned                       | Planned        |
+| `Test in progress`             | Test in progress              | Planned        |
+| `NO - Integration not planned` | Not planned                   | Not planned    |
+| `N/A`, blank, anything else    | Verbatim, or "No information" | No information |
 
-Only values starting with `YES` count toward a category's progress percentage.
+Category headers count, per compared consumer, the features with an adopted status
+(`YES…`, `Some fields are ignored`, `Partial integration`).
+
+In a note, a bare URL becomes a button labelled with its host (a leading "Learn
+more:" is dropped). Markdown links `[label](url)` stay inline.
 
 ### consumers — gid `1998786437`
 
-| Column                  | Required | Meaning                                                       |
-| ----------------------- | -------- | ------------------------------------------------------------- |
-| `consumer`              | yes      | Id; must match the `{consumer}_use` column prefix             |
-| `consumer_public_label` | no       | Display name; falls back to the id capitalized                |
-| `type`                  | no       | Free-form category; each distinct value becomes a filter chip |
-| `last_update`           | no       | `YYYY-MM-DD`, shown under the consumer in the table header    |
-| `logo_url`              | no       | Absolute URL; falls back to the consumer's initial            |
+| Column                  | Required | Meaning                                                      |
+| ----------------------- | -------- | ------------------------------------------------------------ |
+| `consumer`              | yes      | Id; must match the `{consumer}_use` column prefix            |
+| `consumer_public_label` | no       | Display name; falls back to the id capitalized               |
+| `type`                  | no       | Free-form category; groups the consumer tiles (blank: Other) |
+| `last_update`           | no       | `YYYY-MM-DD`, shown under the consumer in its column         |
+| `logo_url`              | no       | Absolute URL; falls back to the consumer's initial           |
+| `updates_history`       | no       | `YYYY-MM-DD` dates, comma-separated; see below               |
+
+`updates_history` lists every date the consumer sent data. The first date is the
+consumer's first contribution, which orders the tiles and picks the default
+comparison. Each later date is a data refresh, listed under **Recent updates**.
+Without it, `last_update` stands in for the first contribution.
 
 **To add a consumer:** add a row here, then add a `{consumer}_use` column pair to
 the features tab. A consumer with no columns yet still appears, with blank cells.
@@ -103,7 +127,10 @@ Dated snapshots of the matrix: one row per consumer, feature and date.
 | `use`      | yes      | The status at that date, same vocabulary as above |
 | `details`  | no       | Not displayed                                     |
 
-This drives the discreet **Recently adopted** marker. A consumer/feature pair is
+Each status change between two consecutive snapshots is listed under **Recent
+updates**, on the date of the newer snapshot.
+
+It also drives the discreet **Recently adopted** marker. A consumer/feature pair is
 marked when, within `RECENT_ADOPTION_WINDOW_MONTHS` (6):
 
 1. it has **at least two** snapshots, and

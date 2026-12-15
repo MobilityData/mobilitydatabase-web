@@ -1,73 +1,50 @@
 import type { ReactElement } from 'react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
-import InfoIcon from '@mui/icons-material/Info';
-import AutorenewIcon from '@mui/icons-material/Autorenew';
-import RemoveIcon from '@mui/icons-material/Remove';
+import ContrastIcon from '@mui/icons-material/Contrast';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import type {
-  Feature,
-  Consumer,
   GtfsFieldMeta,
   MdLinkToken,
   UrlToken,
   FileToken,
   FieldToken,
+  TextToken,
   Token,
 } from './types';
+import { getStatusLevel, type StatusLevel } from '../lib/status';
 
 // Many of these helper functions are based on parsing freeform text from the CSV, so they include some normalization and best-effort handling of unexpected values
 // Once the data will come from the database with a well-defined schema, some of these parsing/normalization functions can be simplified or removed
 
-export function getStatusText(raw: string): string {
-  const n = raw.toLowerCase().trim();
-  if (n.startsWith('yes - for every feed')) return 'Every feed';
-  if (n.startsWith('yes - for some feeds')) return 'Some feeds';
-  if (n.startsWith('yes')) return 'Yes';
-  if (n.startsWith('no')) return 'No';
-  if (n === 'integration planned') return 'Planned';
-  if (n === 'test in progress') return 'Test in progress';
-  if (n === 'partial integration') return 'Partial integration';
-  if (n === 'some fields are ignored') return 'Some fields ignored';
-  return raw || 'Unknown';
-}
+export { getStatusText } from '../lib/status';
 
-export function getStatusIcon(raw: string): ReactElement {
-  const n = raw.toLowerCase().trim();
-  if (n.startsWith('yes'))
-    return <CheckCircleIcon color='success' sx={{ fontSize: 20 }} />;
-  if (n.startsWith('no'))
-    return <CancelIcon color='error' sx={{ fontSize: 20 }} />;
-  if (n === 'integration planned')
-    return <InfoIcon color='info' sx={{ fontSize: 20 }} />;
-  if (n === 'test in progress')
-    return <AutorenewIcon color='warning' sx={{ fontSize: 20 }} />;
-  if (n === 'partial integration')
-    return <InfoIcon color='warning' sx={{ fontSize: 20 }} />;
-  if (n === 'some fields are ignored')
-    return <InfoIcon color='info' sx={{ fontSize: 20 }} />;
-  return <RemoveIcon sx={{ fontSize: 20, color: 'text.disabled' }} />;
-}
-
-export function isStatusSupported(raw: string): boolean {
-  return raw.toLowerCase().trim().startsWith('yes');
-}
-
-export function computeCategoryProgress(
-  features: Feature[],
-  consumers: Consumer[],
-): number {
-  let supported = 0;
-  let total = 0;
-  for (const feature of features) {
-    for (const consumer of consumers) {
-      const raw = feature.support[consumer.id]?.rawStatus ?? '';
-      if (raw) {
-        total++;
-        if (isStatusSupported(raw)) supported++;
-      }
-    }
+/**
+ * One distinct icon per level, so the matrix reads without any text:
+ * a filled check, a half-filled circle, a clock, a cross, a dash.
+ */
+export function getLevelIcon(level: StatusLevel, size = 20): ReactElement {
+  switch (level) {
+    case 'full':
+      return <CheckCircleIcon color='success' sx={{ fontSize: size }} />;
+    case 'partial':
+      return <ContrastIcon color='warning' sx={{ fontSize: size }} />;
+    case 'planned':
+      return <ScheduleIcon color='info' sx={{ fontSize: size }} />;
+    case 'none':
+      return <CancelIcon color='error' sx={{ fontSize: size }} />;
+    default:
+      return (
+        <RemoveCircleOutlineIcon
+          sx={{ fontSize: size, color: 'text.disabled' }}
+        />
+      );
   }
-  return total > 0 ? Math.round((supported / total) * 100) : 0;
+}
+
+export function getStatusIcon(raw: string, size = 20): ReactElement {
+  return getLevelIcon(getStatusLevel(raw), size);
 }
 
 export function formatDate(dateStr: string): string {
@@ -78,6 +55,7 @@ export function formatDate(dateStr: string): string {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
@@ -160,4 +138,75 @@ export function tokenizeDetail(
   if (cursor < text.length)
     segments.push({ type: 'text', value: text.slice(cursor) });
   return segments;
+}
+
+/** "Learn more:", "see", "(", ... left dangling once a bare URL is lifted out. */
+const LINK_LEAD_IN =
+  /\s*(?:(?:learn more|more info(?:rmation)?|see more|see)\s*(?:here|at|in)?\s*)?[:(]?\s*$/i;
+
+/**
+ * Lifts bare URLs out of a consumer note so they render as clearly labelled
+ * buttons to the consumer's own documentation, instead of inline "Learn more"
+ * links. Markdown links stay inline: their label already says where they go.
+ */
+export function splitDocLinks(segments: Token[]): {
+  inline: Token[];
+  links: string[];
+} {
+  const inline: Token[] = [];
+  const links: string[] = [];
+  // Set when a lifted URL sat inside parentheses, so the ")" after it goes too.
+  let dropCloseParen = false;
+
+  for (const segment of segments) {
+    if (segment.type !== 'url') {
+      let current: Token = segment;
+      if (segment.type === 'text') {
+        current = {
+          type: 'text',
+          value: dropCloseParen
+            ? segment.value.replace(/^\s*\)/, '')
+            : segment.value,
+        };
+      }
+      dropCloseParen = false;
+      const previous = inline[inline.length - 1];
+      if (current.type === 'text' && previous?.type === 'text') {
+        previous.value += current.value;
+      } else {
+        inline.push(current);
+      }
+      continue;
+    }
+
+    const url = segment.value.replace(/[.;:]+$/, '');
+    if (!links.includes(url)) links.push(url);
+    const previous = inline[inline.length - 1];
+    if (previous?.type === 'text') {
+      dropCloseParen = /\(\s*$/.test(previous.value);
+      previous.value = previous.value.replace(LINK_LEAD_IN, '');
+    }
+  }
+
+  const cleaned: Token[] = [];
+  for (const segment of inline) {
+    if (segment.type !== 'text') {
+      cleaned.push(segment);
+      continue;
+    }
+    const value = (segment as TextToken).value.replace(/[ \t]+([.,;:])/g, '$1');
+    if (value.trim() !== '') cleaned.push({ type: 'text', value });
+  }
+  const last = cleaned[cleaned.length - 1];
+  if (last?.type === 'text') last.value = last.value.replace(/[\s:]+$/, '');
+  return { inline: cleaned, links };
+}
+
+/** "https://www.example.org/docs" -> "example.org". */
+export function linkLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
 }

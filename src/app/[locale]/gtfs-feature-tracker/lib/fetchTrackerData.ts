@@ -5,6 +5,7 @@ import {
   buildFeatures,
   buildFields,
   buildRecentAdoptions,
+  buildUpdateEvents,
   orderConsumersByFeatureColumns,
 } from './trackerSheet';
 
@@ -31,7 +32,7 @@ const TAB_GIDS = {
   consumers: '1998786437',
   /** GTFS field glossary, used to format field names inside detail text. */
   fields: '1909638109',
-  /** Dated snapshots of the matrix, used to detect recent adoptions. */
+  /** Dated snapshots of the matrix: recent adoptions and recent updates. */
   history: '1659005551',
 } as const;
 
@@ -113,6 +114,7 @@ const EMPTY_TRACKER_DATA: TrackerData = {
   consumers: [],
   fields: [],
   recentAdoptions: [],
+  updates: [],
 };
 
 export async function fetchTrackerData(): Promise<TrackerData> {
@@ -137,6 +139,7 @@ export async function fetchTrackerData(): Promise<TrackerData> {
       features: buildFeatures(featureRows, consumers, DOCS_URL_MAP),
       fields: buildFields(fieldRows),
       recentAdoptions: buildRecentAdoptions(historyRows, new Date()),
+      updates: buildUpdateEvents(consumers, historyRows),
     };
   } catch (error) {
     console.error('Failed to fetch GTFS feature tracker data', error);
