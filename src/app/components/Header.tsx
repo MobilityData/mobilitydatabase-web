@@ -36,6 +36,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { OpenInNew } from '@mui/icons-material';
 import { useRemoteConfig } from '../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 import { fontFamily } from '../Theme';
 import { defaultRemoteConfigValues } from '../interface/RemoteConfig';
 import {
@@ -100,6 +101,9 @@ export default function DrawerAppBar(): React.ReactElement {
   >(buildNavigationItems(defaultRemoteConfigValues));
   const locale = useLocale();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGbfsValidatorEnabled },
+  } = useUserFeatureFlags();
   const tCommon = useTranslations('common');
 
   React.useEffect(() => {
@@ -393,7 +397,7 @@ export default function DrawerAppBar(): React.ReactElement {
                         {tCommon('gtfsRtValidator')}
                         <OpenInNew fontSize='small' sx={{ ml: 0.5 }} />
                       </HeaderMenuItem>
-                      {config.gbfsValidator ? (
+                      {isGbfsValidatorEnabled ? (
                         <HeaderMenuItem
                           onClick={closeToolsMenu}
                           component={Link}

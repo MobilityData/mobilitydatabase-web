@@ -4,8 +4,8 @@ import { getGbfsFeatures, getGbfsValidationReportUrl } from './GbfsVersions';
 
 // The real modules pull in Firebase and ESM-only next-intl navigation, which
 // these pure-function tests don't need.
-jest.mock('../../../context/RemoteConfigProvider', () => ({
-  useRemoteConfig: jest.fn(),
+jest.mock('../../../hooks/useUserFeatureFlags', () => ({
+  useUserFeatureFlags: jest.fn(),
 }));
 jest.mock('../../../../i18n/navigation', () => ({ Link: 'a' }));
 

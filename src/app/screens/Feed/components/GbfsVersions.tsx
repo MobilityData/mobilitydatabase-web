@@ -25,7 +25,7 @@ import { displayFormattedDate } from '../../../utils/date';
 import { featureChipsStyle } from '../Feed.styles';
 import { sortGbfsVersions } from '../Feed.functions';
 import { WarningContentBox } from '../../../components/WarningContentBox';
-import { useRemoteConfig } from '../../../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../../../hooks/useUserFeatureFlags';
 import { Link as LocaleLink } from '../../../../i18n/navigation';
 
 export interface GbfsVersionsProps {
@@ -61,7 +61,7 @@ export const getGbfsFeatures = (
 
 /**
  * Where "Run validation report" points: the in-app validator when the
- * gbfsValidator flag is on, else the legacy external validator.
+ * isGbfsValidatorEnabled user flag is on, else the legacy external validator.
  */
 export const getGbfsValidationReportUrl = (
   autoDiscoveryUrl: string,
@@ -79,7 +79,9 @@ export default function GbfsVersions({
   const t = useTranslations('gbfs');
   const tFeeds = useTranslations('feeds');
   const tCommon = useTranslations('common');
-  const { config } = useRemoteConfig();
+  const {
+    flags: { isGbfsValidatorEnabled },
+  } = useUserFeatureFlags();
 
   const getGbfsVersionUrl = (version: string, feature: string): string => {
     if (
@@ -300,7 +302,7 @@ export default function GbfsVersions({
                     mt: 3,
                   }}
                 >
-                  {config.gbfsValidator ? (
+                  {isGbfsValidatorEnabled ? (
                     <Button
                       variant='text'
                       color='primary'
