@@ -9,6 +9,7 @@ import {
   readJsonWithLimit,
   ResponseTooLargeError,
 } from '../../../lib/outbound-url-guard';
+import { verifySessionToken } from '../../utils/session-jwt';
 
 // Generous: the largest real feeds (a big city's vehicle_status) are tens of
 // MB. Beyond this, a response is refused rather than held in memory.
@@ -19,8 +20,23 @@ const MAX_TOKEN_BYTES = 1024 * 1024;
  * GBFS Proxy API Route
  * Fetches GBFS feed data server-side to avoid CORS issues.
  * Supports auth pass-through (Basic, Bearer, OAuth 2.0 Client Credentials).
+ *
+ * Only for visitors of the site: a request needs a valid md_session cookie.
+ * Guests get one too (AuthSessionProvider signs visitors in anonymously), so
+ * this keeps out scripted calls that never loaded the site, not signed-out
+ * users.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  const session = verifySessionToken(
+    request.cookies.get('md_session')?.value ?? '',
+  );
+  if (session == null) {
+    return NextResponse.json(
+      { error: 'A valid session is required' },
+      { status: 401 },
+    );
+  }
+
   let body: GbfsProxyRequest;
   try {
     body = (await request.json()) as GbfsProxyRequest;

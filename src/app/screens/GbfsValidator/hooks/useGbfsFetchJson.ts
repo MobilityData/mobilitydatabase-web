@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useGbfsAuth, AuthTypeEnum } from '../../../context/GbfsAuthProvider';
 import type { GbfsProxyRequest } from '../../../services/gbfs/gbfs-feed-types';
+import { ensureUserCookieSession } from '../../../services/session-service';
 
 /**
  * Tracks which origins support CORS (direct fetch) vs. those that don't.
@@ -93,12 +94,19 @@ export function useGbfsFetchJson(): (
         url,
         auth: buildProxyAuth(),
       };
-      const response = await fetch('/api/gbfs-proxy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(proxyBody),
-        signal,
-      });
+      const post = async (): Promise<Response> =>
+        await fetch('/api/gbfs-proxy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(proxyBody),
+          signal,
+        });
+      let response = await post();
+      // The proxy needs the site's session cookie, which a first-time
+      // visitor may not have yet (or which lapsed): set it up, retry once.
+      if (response.status === 401 && (await ensureUserCookieSession())) {
+        response = await post();
+      }
 
       if (!response.ok) {
         const errData = (await response.json().catch(() => ({}))) as {

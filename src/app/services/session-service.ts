@@ -88,6 +88,50 @@ export const setUserCookieSession = async (): Promise<SessionStatus> => {
   return 'failed';
 };
 
+// One attempt at a time, shared by every request that is waiting on it.
+let ensuring: Promise<boolean> | null = null;
+
+/**
+ * Makes sure an `md_session` cookie exists now, for a request the server just
+ * refused for lack of one. A first-time visitor's anonymous sign-in may still
+ * be running, so this waits (up to `timeoutMs`) for a Firebase user, then
+ * posts a session even if localStorage says one is fresh: the server just
+ * said otherwise. Returns whether a session was established.
+ */
+export const ensureUserCookieSession = async (
+  timeoutMs = 10_000,
+): Promise<boolean> => {
+  if (typeof window === 'undefined') return false;
+  ensuring ??= (async (): Promise<boolean> => {
+    const auth = app.auth();
+    if (auth.currentUser == null) {
+      const signedIn = await new Promise<boolean>((resolve) => {
+        let unsubscribe: (() => void) | null = null;
+        const timer = window.setTimeout(() => {
+          unsubscribe?.();
+          resolve(false);
+        }, timeoutMs);
+        unsubscribe = auth.onAuthStateChanged((user) => {
+          if (user == null) return;
+          window.clearTimeout(timer);
+          unsubscribe?.();
+          resolve(true);
+        });
+      });
+      if (!signedIn) return false;
+    }
+    try {
+      localStorage.removeItem(STORED_SESSION_KEY);
+    } catch {
+      // Private browsing — the POST below happens either way.
+    }
+    return (await setUserCookieSession()) !== 'failed';
+  })().finally(() => {
+    ensuring = null;
+  });
+  return await ensuring;
+};
+
 /**
  * Clears the server-side session cookie on logout.
  * Also clears localStorage so the next anonymous sign-in always
