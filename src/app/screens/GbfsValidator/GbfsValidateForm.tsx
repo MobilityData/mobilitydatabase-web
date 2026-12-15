@@ -228,7 +228,12 @@ export function GbfsValidateForm({
           <Link href='/feeds?gbfs=true' underline='hover'>
             Browse GBFS Feeds
           </Link>
-          <Link href='/' underline='hover'>
+          <Link
+            href='https://mobilitydata.github.io/gbfs-validator-java/'
+            target='_blank'
+            rel='noreferrer'
+            underline='hover'
+          >
             View GBFS Validator API Docs
           </Link>
         </Box>
