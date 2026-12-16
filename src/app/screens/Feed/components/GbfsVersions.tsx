@@ -25,6 +25,8 @@ import { displayFormattedDate } from '../../../utils/date';
 import { featureChipsStyle } from '../Feed.styles';
 import { sortGbfsVersions } from '../Feed.functions';
 import { WarningContentBox } from '../../../components/WarningContentBox';
+import { useUserFeatureFlags } from '../../../hooks/useUserFeatureFlags';
+import { Link as LocaleLink } from '../../../../i18n/navigation';
 
 export interface GbfsVersionsProps {
   feed: GBFSFeedType;
@@ -57,6 +59,18 @@ export const getGbfsFeatures = (
   return featuresByLanguage.get(maxLanguage) ?? [];
 };
 
+/**
+ * Where "Run validation report" points: the in-app validator when the
+ * isGbfsValidatorEnabled user flag is on, else the legacy external validator.
+ */
+export const getGbfsValidationReportUrl = (
+  autoDiscoveryUrl: string,
+  useNewValidator: boolean,
+): string =>
+  useNewValidator
+    ? `/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(autoDiscoveryUrl)}`
+    : `https://gbfs-validator.mobilitydata.org/validator?url=${autoDiscoveryUrl}`;
+
 export default function GbfsVersions({
   feed,
 }: GbfsVersionsProps): React.ReactElement {
@@ -65,6 +79,9 @@ export default function GbfsVersions({
   const t = useTranslations('gbfs');
   const tFeeds = useTranslations('feeds');
   const tCommon = useTranslations('common');
+  const {
+    flags: { isGbfsValidatorEnabled },
+  } = useUserFeatureFlags();
 
   const getGbfsVersionUrl = (version: string, feature: string): string => {
     if (
@@ -285,16 +302,30 @@ export default function GbfsVersions({
                     mt: 3,
                   }}
                 >
-                  <Button
-                    variant='text'
-                    color='primary'
-                    href={`https://gbfs-validator.mobilitydata.org/validator?url=${autoDiscoveryUrl}`}
-                    target='_blank'
-                    rel='noreferrer'
-                    endIcon={<OpenInNewIcon></OpenInNewIcon>}
-                  >
-                    {t('runValidationReport')}
-                  </Button>
+                  {isGbfsValidatorEnabled ? (
+                    <Button
+                      variant='text'
+                      color='primary'
+                      component={LocaleLink}
+                      href={getGbfsValidationReportUrl(autoDiscoveryUrl, true)}
+                      target='_blank'
+                      rel='noreferrer'
+                      endIcon={<OpenInNewIcon></OpenInNewIcon>}
+                    >
+                      {t('runValidationReport')}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant='text'
+                      color='primary'
+                      href={getGbfsValidationReportUrl(autoDiscoveryUrl, false)}
+                      target='_blank'
+                      rel='noreferrer'
+                      endIcon={<OpenInNewIcon></OpenInNewIcon>}
+                    >
+                      {t('runValidationReport')}
+                    </Button>
+                  )}
                   <Button
                     variant='contained'
                     color='primary'

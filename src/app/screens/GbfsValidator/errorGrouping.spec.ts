@@ -1,4 +1,9 @@
-import { removePathFromMessage, groupErrorsByFile } from './errorGrouping';
+import {
+  distinctFiles,
+  removePathFromMessage,
+  withoutLanguageRepeats,
+  groupErrorsByFile,
+} from './errorGrouping';
 import type { GbfsFile } from './errorGrouping';
 
 describe('errorGrouping', () => {
@@ -120,5 +125,70 @@ describe('errorGrouping', () => {
       expect(grouped[0].fileName).toBe('unknown');
       expect(grouped[0].systemErrors).toHaveLength(1);
     });
+  });
+});
+
+const enumError = (
+  i: number,
+  value: string,
+): NonNullable<GbfsFile['errors']>[number] => ({
+  keyword: 'enum',
+  instancePath: `#/data/stations/${i}/station_id`,
+  schemaPath: '',
+  message: `#/data/stations/${i}/station_id: ${value} is not a valid enum value`,
+});
+
+describe('distinctFiles', () => {
+  it('drops exact repeats of a file, keeps the same name at another URL', () => {
+    const gbfs: GbfsFile = {
+      name: 'gbfs',
+      url: 'https://x/gbfs.json',
+      errors: [],
+    };
+    expect(distinctFiles([gbfs, { ...gbfs }])).toHaveLength(1);
+    expect(
+      distinctFiles([gbfs, { ...gbfs, url: 'https://x/en/gbfs.json' }]),
+    ).toHaveLength(2);
+  });
+});
+
+describe('enum grouping', () => {
+  it('groups enum errors that differ only in the rejected value', () => {
+    const [file] = groupErrorsByFile([
+      {
+        name: 'station_status',
+        errors: [enumError(0, 'a1'), enumError(1, 'b2'), enumError(2, 'c3')],
+      },
+    ]);
+    expect(file.groups).toHaveLength(1);
+    expect(file.groups[0].message).toBe('is not a valid enum value');
+    expect(file.groups[0].occurrences).toHaveLength(3);
+  });
+
+  it('keeps a value every occurrence shares in the message', () => {
+    const [file] = groupErrorsByFile([
+      {
+        name: 'station_information',
+        errors: [enumError(0, 'KEY'), enumError(1, 'KEY')],
+      },
+    ]);
+    expect(file.groups[0].message).toContain('KEY is not a valid enum value');
+  });
+});
+
+describe('withoutLanguageRepeats', () => {
+  it('counts an error once whichever language copy reports it', () => {
+    const copy = (language: string, extra = false): GbfsFile => ({
+      name: 'free_bike_status',
+      language,
+      url: `https://x/${language}/free_bike_status.json`,
+      errors: [
+        enumError(0, 'a'),
+        ...(extra ? [enumError(5, 'only-in-fr')] : []),
+      ],
+    });
+    const files = withoutLanguageRepeats([copy('en'), copy('fr', true)]);
+    expect(files.map((f) => f.errors?.length)).toEqual([1, 1]);
+    expect(files[1].errors?.[0].message).toContain('only-in-fr');
   });
 });

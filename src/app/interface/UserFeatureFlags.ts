@@ -14,6 +14,8 @@ export interface UserFeatureFlags {
   isSealFilterEnabled: boolean;
   /** Enable all of the Seal of Reliability UI elements to display on the app */
   isSealEnabled: boolean;
+  /** Point validator links at the in-app GBFS validator instead of the legacy one */
+  isGbfsValidatorEnabled: boolean;
 }
 
 /** Default values returned when the cookie is absent or a flag is not set for the user. */
@@ -21,6 +23,7 @@ export const defaultUserFeatureFlags: UserFeatureFlags = {
   isNotificationsEnabled: false,
   isSealFilterEnabled: false,
   isSealEnabled: false,
+  isGbfsValidatorEnabled: false,
 };
 
 /** Union of all known feature flag IDs — derived from UserFeatureFlags. */

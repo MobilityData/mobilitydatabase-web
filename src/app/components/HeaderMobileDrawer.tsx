@@ -30,6 +30,7 @@ import { fontFamily } from '../Theme';
 import { mobileNavElementStyle } from './Header.style';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useRemoteConfig } from '../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import ThemeToggle from './ThemeToggle';
@@ -54,6 +55,9 @@ export default function DrawerContent({
 }: DrawerContentProps): React.ReactElement {
   const router = useRouter();
   const { config } = useRemoteConfig();
+  const {
+    flags: { isGbfsValidatorEnabled },
+  } = useUserFeatureFlags();
   const t = useTranslations('common');
   const tFeeds = useTranslations('feeds');
   const theme = useTheme();
@@ -208,7 +212,7 @@ export default function DrawerContent({
             >
               {t('gtfsRtValidator')}
             </Button>
-            {config.gbfsValidator ? (
+            {isGbfsValidatorEnabled ? (
               <Button
                 variant='text'
                 sx={mobileNavElementStyle}

@@ -163,7 +163,7 @@ describe('remote-config.server', () => {
       expect(result.enableLanguageToggle).toBe(true);
       expect(result.enableFeedStatusBadge).toBe(true);
       expect(result.enableDetailedCoveredArea).toBe(true);
-      expect(result.gbfsValidator).toBe(true);
+      expect(result.gtfsFeatureTracker).toBe(true);
     });
 
     it('returns base config when featureFlagBypass is empty', async () => {
