@@ -107,6 +107,8 @@
     "metrics": "Métriques",
     "account": "Compte",
     "gtfsFeatureTracker": "Suivi des fonctionnalités GTFS",
+    "workspace": "Espace de travail",
+    "garage": "Garage",
     "start": "Start",
     "end": "End",
     "showLess": "Show less",
@@ -274,6 +276,7 @@
     "unableToDownloadFeed": "Unable to download this feed. If there is a more recent URL for this feed, <link>please submit it here</link>",
     "feedHasBeenReplaced": "This feed has been replaced with a different producer URL. <link>Go to the new feed here</link>.",
     "downloadLatest": "Download Latest",
+    "browseFeed": "Parcourir le flux",
     "seeLicense": "See License",
     "coveredAreaTitle": "Covered Area",
     "boundingBoxView": "Bounding Box",
@@ -741,6 +744,72 @@
       "willExpireIn": "Votre jeton expirera dans {timeLeftForTokenExpiration}",
       "hidden": "Votre jeton d'accès est caché",
       "unavailable": "Votre jeton est indisponible"
+    }
+  },
+  "garage": {
+    "title": "Garage",
+    "subtitle": "Téléversez un jeu de données GTFS pour le parcourir. Les fichiers convertis sont lisibles par toute personne disposant de leur URL jusqu'à l'expiration du jeu de données.",
+    "uploadDataset": "Téléverser un jeu de données",
+    "loadError": "Impossible de charger vos jeux de données.",
+    "empty": "Aucun jeu de données pour l'instant. Téléversez un fichier GTFS .zip pour le parcourir.",
+    "columns": {
+      "name": "Nom",
+      "status": "Statut",
+      "size": "Taille",
+      "uploaded": "Téléversé",
+      "expires": "Expire"
+    },
+    "status": {
+      "pendingUpload": "En attente du téléversement",
+      "running": "Conversion",
+      "ready": "Prêt",
+      "failed": "Échec"
+    },
+    "actions": "Actions",
+    "delete": "Supprimer",
+    "deleteFor": "Supprimer {name}",
+    "cancel": "Annuler",
+    "never": "Jamais",
+    "deleteDialog": {
+      "title": "Supprimer le jeu de données",
+      "description": "Supprimer {name} ? Ses fichiers convertis sont supprimés et leurs URL cessent de fonctionner. Cette action est irréversible.",
+      "confirm": "Supprimer"
+    },
+    "deleteError": "Impossible de supprimer le jeu de données",
+    "upload": {
+      "title": "Téléverser un jeu de données",
+      "description": "Choisissez un fichier GTFS .zip. Il est téléversé directement vers le stockage et converti en Parquet une fois le téléversement terminé.",
+      "dropHint": "Déposez un fichier .zip ici, ou",
+      "chooseFile": "Choisir un fichier",
+      "replaceFile": "Choisir un autre fichier",
+      "uploading": "Téléversement de {done} sur {total}",
+      "creating": "Préparation du téléversement...",
+      "upload": "Téléverser",
+      "errors": {
+        "notZip": "Choisissez un fichier .zip.",
+        "empty": "Le fichier est vide.",
+        "nameTooLong": "Le nom du fichier dépasse 200 caractères. Renommez le fichier et réessayez.",
+        "tooLarge": "Le fichier dépasse la taille de téléversement autorisée.",
+        "forbidden": "Le Garage n'est pas disponible pour votre compte.",
+        "createFailed": "Impossible de démarrer le téléversement. Veuillez réessayer.",
+        "uploadFailed": "Impossible de téléverser le fichier. Veuillez réessayer."
+      }
+    },
+    "info": {
+      "title": "Détails du jeu de données",
+      "for": "Détails de {name}",
+      "datasetId": "ID du jeu de données",
+      "copyId": "Copier l'ID du jeu de données",
+      "copied": "Copié",
+      "copyFailed": "Impossible de copier"
+    },
+    "viewer": {
+      "back": "Retour au Garage",
+      "backToFeed": "Retour au flux",
+      "loadError": "Échec du chargement du jeu de données.",
+      "notFound": "Ce jeu de données n'existe pas ou a expiré.",
+      "failed": "Le jeu de données n'a pas pu être converti.",
+      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau."
     }
   },
   "contactUs": {

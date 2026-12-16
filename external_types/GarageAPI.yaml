@@ -1,0 +1,550 @@
+openapi: 3.0.0
+info:
+  version: 0.4.0
+  title: Mobility Database Garage API
+  description: |
+    API for a user's datasets in the GTFS Garage. See [https://mobilitydatabase.org/](https://mobilitydatabase.org/).
+
+    A dataset is a GTFS file a user uploads to the Garage. The service converts it to Parquet and returns
+    public URLs to read the result: anyone with a URL can read the file until the dataset expires. Uploads go
+    straight to storage through a signed URL and never pass through this API; the uploaded file is never
+    readable.
+
+    Beta: these endpoints may change without notice.
+
+    Every endpoint requires a Mobility Database access token, sent as a bearer token in the HTTP header.
+    This feature is available to selected users. To request access or learn more, contact us at
+    api@mobilitydata.org.
+  termsOfService: https://mobilitydatabase.org/terms-and-conditions
+  contact:
+    name: MobilityData
+    url: https://mobilitydata.org/
+    email: api@mobilitydata.org
+  license:
+    name: Apache License, Version 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: https://api.mobilitydatabase.org/
+    description: Prod release environment
+  - url: https://api-qa.mobilitydatabase.org/
+    description: Pre-prod environment
+  - url: https://api-dev.mobilitydatabase.org/
+    description: Development environment
+  - url: http://localhost:8080/
+    description: Local development environment
+
+tags:
+  - name: "garage"
+    description: "The authenticated user's datasets."
+
+paths:
+  /v1/garage/datasets:
+    get:
+      summary: List the user's datasets
+      description: Returns the authenticated user's datasets, newest first. Expired datasets are not returned.
+      operationId: getUserDatasets
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/offset"
+      responses:
+        "200":
+          description: The user's datasets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserDataset"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/garage/datasets:upload:
+    post:
+      summary: Upload a dataset
+      description: |
+        Creates a dataset and returns where to upload its file: a signed upload URL, the HTTP method and
+        headers the upload must use, and when the URL expires. The client uploads the GTFS file straight to
+        that URL; the file never passes through this API. The upload URL only accepts a file of exactly
+        `size_bytes`.
+
+        The dataset starts as `pending_upload`, and its conversion starts on its own once the upload finishes.
+        Follow its status with `GET /v1/garage/datasets/{id}`. If the upload URL expires before the upload
+        finishes, delete the dataset and call this endpoint again.
+
+        The upload URL cannot replace a file once it is uploaded. A failed upload can be retried with the same
+        URL; a retry answered with `412 Precondition Failed` means the file was already uploaded.
+      operationId: uploadUserDataset
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUserDatasetRequest"
+      responses:
+        "201":
+          description: The dataset was created and is waiting for its upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUserDatasetResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /v1/garage/datasets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/dataset_id"
+    get:
+      summary: Get a dataset
+      description: |
+        Returns one of the user's datasets with its status and progress. Once the status is `ready`, it also
+        returns the URLs of the dataset's files in `files`. The URLs are public and do not change: anyone with
+        a URL can read the file until the dataset expires.
+      operationId: getUserDataset
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      responses:
+        "200":
+          description: The dataset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDataset"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a dataset
+      description: |
+        Deletes one of the user's datasets, its uploaded file, and the processing of it, such as its converted
+        files. The URLs of the dataset's files stop working.
+      operationId: deleteUserDataset
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      responses:
+        "204":
+          description: The dataset and its files were deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/garage/gtfs_datasets/{id}/parquet:
+    parameters:
+      - $ref: "#/components/parameters/gtfs_dataset_id"
+    get:
+      summary: Get the Parquet state of a catalog GTFS dataset
+      description: |
+        Returns whether a GTFS dataset from the Mobility Database catalog has been converted to Parquet, and how far
+        along a conversion is. Once the status is `ready`, `base_url` is where the files are served:
+        `{base_url}/manifest.json` describes the dataset and each table is `{base_url}/{table}.parquet`. The files
+        are public and answer HTTP range requests. Never starts a conversion, so it is safe to poll.
+      operationId: getGtfsDatasetParquet
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      responses:
+        "200":
+          description: The dataset's Parquet state, including `absent` when it has not been converted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GtfsDatasetParquet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GtfsDatasetNotFound"
+    post:
+      summary: Convert a catalog GTFS dataset to Parquet
+      description: |
+        Starts converting a GTFS dataset from the Mobility Database catalog to Parquet, unless it is already
+        converted or being converted. The conversion runs in the background: poll the GET on this path until the
+        status is `ready` or `failed`. The converted files expire after a while; asking again after that converts
+        the dataset again.
+      operationId: convertGtfsDatasetToParquet
+      tags:
+        - "garage"
+      security:
+        - Authentication: []
+      responses:
+        "200":
+          description: |
+            The dataset's Parquet state. `preparing` when a conversion was started or is already running, `ready`
+            when the dataset is already converted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GtfsDatasetParquet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/GtfsDatasetNotFound"
+
+components:
+  parameters:
+    dataset_id:
+      name: id
+      in: path
+      description: The dataset's ID.
+      required: true
+      schema:
+        type: string
+        example: 3f1c2d9e-8b7a-4c5d-9e0f-1a2b3c4d5e6f
+    gtfs_dataset_id:
+      name: id
+      in: path
+      description: The catalog GTFS dataset's ID.
+      required: true
+      schema:
+        type: string
+        example: mdb-1210-202402121801
+    limit:
+      name: limit
+      in: query
+      description: The number of items to be returned.
+      required: False
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100
+        default: 100
+        example: 10
+    offset:
+      name: offset
+      in: query
+      description: Offset of the first item to return.
+      required: False
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+        example: 0
+
+  responses:
+    UnprocessableEntity:
+      description: The request body or parameters do not match the schema, for example a missing field.
+    Unauthorized:
+      description: Missing or invalid access token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: This feature is not available to the user.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: No dataset with this ID belongs to the user, or the dataset has expired.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    GtfsDatasetNotFound:
+      description: No GTFS dataset with this ID exists in the catalog.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PayloadTooLarge:
+      description: The file is larger than the allowed upload size.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    UserDataset:
+      type: object
+      description: A user's dataset.
+      required:
+        - id
+        - filename
+        - status
+        - size_bytes
+        - created_at
+      properties:
+        id:
+          type: string
+          description: The dataset's ID.
+          example: 3f1c2d9e-8b7a-4c5d-9e0f-1a2b3c4d5e6f
+        filename:
+          type: string
+          description: The name of the uploaded file.
+          example: agency-spring-service.zip
+        status:
+          $ref: "#/components/schemas/UserDatasetStatus"
+        phase:
+          type: string
+          nullable: true
+          description: |
+            The step the conversion is in: `start`, `download`, `extract`, `convert`, `upload` or `summarise`.
+            Set while the status is `running`, once known.
+          example: convert
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Progress of the current phase as a percentage. Set while the status is `running`, once known.
+          example: 40
+        done:
+          description: Units of the current step finished, out of `total`.
+          type: integer
+          nullable: true
+        total:
+          description: Units in the current step, or 0 when the step does not count them.
+          type: integer
+          nullable: true
+        detail:
+          description: What the current step is working on, such as the table being converted.
+          type: string
+          nullable: true
+          example: stop_times
+        error:
+          type: string
+          nullable: true
+          description: Why the dataset failed. Set when the status is `failed`.
+        size_bytes:
+          type: integer
+          format: int64
+          description: The size of the file in bytes, as given when the dataset was created.
+          example: 10485760
+        created_at:
+          type: string
+          format: date-time
+          description: When the dataset was created.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the dataset and its files are deleted. The dataset is no longer returned after this date. Not set
+            if the dataset does not expire.
+        files:
+          description: |
+            Public URLs of the dataset's files. Returned by `GET /v1/garage/datasets/{id}` when the status
+            is `ready`; never set in the dataset list.
+          allOf:
+            - $ref: "#/components/schemas/UserDatasetFiles"
+
+    UserDatasetStatus:
+      type: string
+      description: |
+        Where the dataset stands:
+        * `pending_upload` - waiting for the upload to finish.
+        * `running` - being processed, such as converted to Parquet; see `phase`.
+        * `ready` - converted; its files can be read.
+        * `failed` - the processing failed and will not be retried; see `error`. A failed attempt that will be
+          retried is still `running`.
+      enum:
+        - pending_upload
+        - running
+        - ready
+        - failed
+
+    UploadUserDatasetRequest:
+      type: object
+      description: The dataset to upload.
+      required:
+        - filename
+        - size_bytes
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The name of the file to upload.
+          example: agency-spring-service.zip
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            The size of the file to upload, in bytes. The upload must send a file of exactly this size.
+          example: 10485760
+
+    UploadUserDatasetResponse:
+      type: object
+      description: The created dataset and the upload to perform.
+      required:
+        - dataset
+        - upload
+      properties:
+        dataset:
+          $ref: "#/components/schemas/UserDataset"
+        upload:
+          $ref: "#/components/schemas/SignedUpload"
+
+    SignedUpload:
+      type: object
+      description: A signed URL to upload the dataset's file to.
+      required:
+        - signed_url
+        - method
+        - headers
+        - expires_at
+      properties:
+        signed_url:
+          type: string
+          format: uri
+          description: The signed upload URL.
+        method:
+          type: string
+          description: The HTTP method the upload must use.
+          example: PUT
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: Headers the upload must send exactly as given.
+          example:
+            Content-Type: application/zip
+        expires_at:
+          type: string
+          format: date-time
+          description: When the upload URL expires.
+
+    UserDatasetFiles:
+      type: object
+      description: Public URLs of a dataset's files, readable by anyone with the URL until the dataset expires.
+      required:
+        - manifest_url
+        - files
+      properties:
+        manifest_url:
+          type: string
+          format: uri
+          description: URL of the dataset's `manifest.json`.
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserDatasetFile"
+
+    UserDatasetFile:
+      type: object
+      description: One Parquet file of a dataset.
+      required:
+        - filename
+        - url
+      properties:
+        filename:
+          type: string
+          description: The file's name.
+          example: stops.parquet
+        url:
+          type: string
+          format: uri
+          description: URL of the file.
+
+    GtfsDatasetParquet:
+      type: object
+      description: |
+        Where the Parquet conversion of a catalog GTFS dataset stands. `base_url` and `expires_at` are set when the
+        status is `ready`, `phase`, `done`, `total` and `detail` when it is `preparing`, and `message` when it is
+        `failed`.
+      required:
+        - id
+        - status
+      properties:
+        id:
+          description: The catalog GTFS dataset's ID.
+          type: string
+          example: mdb-1210-202402121801
+        status:
+          $ref: "#/components/schemas/GtfsDatasetParquetStatus"
+        base_url:
+          description: |
+            Where the Parquet files are served, without a trailing slash. `{base_url}/manifest.json` describes the
+            dataset and each table is `{base_url}/{table}.parquet`.
+          type: string
+          format: url
+          nullable: true
+          example: https://storage.googleapis.com/mobilitydata-datasets-prod/mdb-1210/mdb-1210-202402121801/parquet
+        expires_at:
+          description: When the converted files are deleted.
+          type: string
+          format: date-time
+          nullable: true
+        phase:
+          description: |
+            The step the conversion is in: `start`, `download`, `extract`, `convert`, `upload` or `summarise`.
+          type: string
+          nullable: true
+          example: convert
+        done:
+          description: Units of the current step finished, out of `total`.
+          type: integer
+          nullable: true
+        total:
+          description: Units in the current step, or 0 when the step does not count them.
+          type: integer
+          nullable: true
+        detail:
+          description: What the current step is working on, such as the table being converted.
+          type: string
+          nullable: true
+          example: stop_times
+        message:
+          description: Why the conversion failed.
+          type: string
+          nullable: true
+    GtfsDatasetParquetStatus:
+      description: |
+        - `absent`: not converted, or the converted files have expired.
+        - `preparing`: being converted.
+        - `ready`: converted; read it from `base_url`.
+        - `failed`: the conversion failed. Asking again starts a new one.
+      type: string
+      enum:
+        - absent
+        - preparing
+        - ready
+        - failed
+    Error:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: The error message.
+
+  securitySchemes:
+    Authentication:
+      $ref: "./BearerTokenSchema.yaml#/components/securitySchemes/Authentication"
+
+security:
+  - Authentication: []

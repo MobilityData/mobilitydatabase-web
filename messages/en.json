@@ -107,6 +107,8 @@
     "metrics": "Metrics",
     "account": "Account",
     "gtfsFeatureTracker": "GTFS Feature Tracker",
+    "workspace": "Workspace",
+    "garage": "Garage",
     "start": "Start",
     "end": "End",
     "showLess": "Show less",
@@ -274,6 +276,7 @@
     "unableToDownloadFeed": "Unable to download this feed. If there is a more recent URL for this feed, <link>please submit it here</link>",
     "feedHasBeenReplaced": "This feed has been replaced with a different producer URL. <link>Go to the new feed here</link>.",
     "downloadLatest": "Download Latest",
+    "browseFeed": "Browse Feed",
     "seeLicense": "See License",
     "coveredAreaTitle": "Covered Area",
     "boundingBoxView": "Bounding Box",
@@ -741,6 +744,72 @@
       "willExpireIn": "Your token will expire in {timeLeftForTokenExpiration}",
       "hidden": "Your access token is hidden",
       "unavailable": "Your token is unavailable"
+    }
+  },
+  "garage": {
+    "title": "Garage",
+    "subtitle": "Upload a GTFS dataset to browse it. Converted files can be read by anyone with their URL until the dataset expires.",
+    "uploadDataset": "Upload Dataset",
+    "loadError": "Failed to load your datasets.",
+    "empty": "No datasets yet. Upload a GTFS .zip file to browse it.",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "size": "Size",
+      "uploaded": "Uploaded",
+      "expires": "Expires"
+    },
+    "status": {
+      "pendingUpload": "Waiting for upload",
+      "running": "Converting",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "actions": "Actions",
+    "delete": "Delete",
+    "deleteFor": "Delete {name}",
+    "cancel": "Cancel",
+    "never": "Never",
+    "deleteDialog": {
+      "title": "Delete Dataset",
+      "description": "Delete {name}? Its converted files are deleted and their URLs stop working. This cannot be undone.",
+      "confirm": "Delete"
+    },
+    "deleteError": "Failed to delete the dataset",
+    "upload": {
+      "title": "Upload Dataset",
+      "description": "Choose a GTFS .zip file. It is uploaded straight to storage and converted to Parquet once the upload finishes.",
+      "dropHint": "Drag a .zip file here, or",
+      "chooseFile": "Choose File",
+      "replaceFile": "Choose Another File",
+      "uploading": "Uploading {done} of {total}",
+      "creating": "Preparing upload...",
+      "upload": "Upload",
+      "errors": {
+        "notZip": "Choose a .zip file.",
+        "empty": "The file is empty.",
+        "nameTooLong": "The file name is longer than 200 characters. Rename the file and try again.",
+        "tooLarge": "The file is larger than the allowed upload size.",
+        "forbidden": "The Garage is not available for your account.",
+        "createFailed": "Failed to start the upload. Please try again.",
+        "uploadFailed": "Failed to upload the file. Please try again."
+      }
+    },
+    "info": {
+      "title": "Dataset details",
+      "for": "Details for {name}",
+      "datasetId": "Dataset ID",
+      "copyId": "Copy dataset ID",
+      "copied": "Copied",
+      "copyFailed": "Could not copy"
+    },
+    "viewer": {
+      "back": "Back to Garage",
+      "backToFeed": "Back to feed",
+      "loadError": "Failed to load the dataset.",
+      "notFound": "This dataset does not exist or has expired.",
+      "failed": "The dataset could not be converted.",
+      "uploadMissing": "The upload never finished. Delete this dataset and upload the file again."
     }
   },
   "contactUs": {

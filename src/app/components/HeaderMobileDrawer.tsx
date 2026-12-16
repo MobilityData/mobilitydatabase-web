@@ -21,6 +21,7 @@ import { useColorScheme } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import {
   ACCOUNT_TARGET,
+  GARAGE_TARGET,
   gbfsMetricsNavItems,
   gtfsMetricsNavItems,
   SIGN_IN_TARGET,
@@ -56,7 +57,7 @@ export default function DrawerContent({
   const router = useRouter();
   const { config } = useRemoteConfig();
   const {
-    flags: { isGbfsValidatorEnabled },
+    flags: { isGarageEnabled, isGbfsValidatorEnabled },
   } = useUserFeatureFlags();
   const t = useTranslations('common');
   const tFeeds = useTranslations('feeds');
@@ -261,6 +262,35 @@ export default function DrawerContent({
                   onClick={onClose}
                 >
                   {t('gtfsFeatureTracker')}
+                </Button>
+              </>
+            )}
+            {isGarageEnabled && (
+              <>
+                {/* Workspace sub-section */}
+                <Typography
+                  variant='caption'
+                  fontWeight={700}
+                  sx={{
+                    px: 2,
+                    pt: 1.5,
+                    pb: 0.5,
+                    display: 'block',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {t('workspace')}
+                </Typography>
+                <Button
+                  variant='text'
+                  sx={mobileNavElementStyle}
+                  component={LocaleLink}
+                  href={GARAGE_TARGET}
+                  onClick={onClose}
+                >
+                  {t('garage')}
                 </Button>
               </>
             )}
