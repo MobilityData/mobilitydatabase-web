@@ -4,6 +4,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import Header from './Header';
 import { theme } from '../Theme';
 import { defaultRemoteConfigValues } from '../interface/RemoteConfig';
+import { defaultUserFeatureFlags } from '../interface/UserFeatureFlags';
 
 jest.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -44,7 +45,6 @@ jest.mock('./AuthSessionProvider', () => ({
 const mockRemoteConfig = {
   config: {
     ...defaultRemoteConfigValues,
-    gbfsValidator: true,
     gtfsFeatureTracker: true,
     isNotificationsEnabled: true,
   },
@@ -52,6 +52,16 @@ const mockRemoteConfig = {
 
 jest.mock('../context/RemoteConfigProvider', () => ({
   useRemoteConfig: () => mockRemoteConfig,
+}));
+
+const mockUserFeatureFlags = {
+  flags: { ...defaultUserFeatureFlags, isGbfsValidatorEnabled: true },
+  isResolved: true,
+};
+
+// Mocked so the spec doesn't load the real Firebase client.
+jest.mock('../hooks/useUserFeatureFlags', () => ({
+  useUserFeatureFlags: () => mockUserFeatureFlags,
 }));
 
 jest.mock('./HeaderSearchBar', () => ({
