@@ -26,7 +26,6 @@ export interface RemoteConfigValues {
   // 1- hides/shows the toggle button for gtfs feeds
   // 2- use bounding box view for GBFS instead of full covered area map
   enableDetailedCoveredArea: boolean;
-  gbfsValidator: boolean;
   gtfsFeatureTracker: boolean;
   /** Enable feed subscription / notifications UI */
   isNotificationsEnabled: boolean;
@@ -49,7 +48,6 @@ export const defaultRemoteConfigValues: RemoteConfigValues = {
   visualizationMapFullDataLimit: 5,
   visualizationMapPreviewDataLimit: 3,
   enableDetailedCoveredArea: false,
-  gbfsValidator: false,
   gtfsFeatureTracker: false,
   isNotificationsEnabled: false,
   enableSealOfReliability: false,

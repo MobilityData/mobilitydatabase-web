@@ -57,7 +57,7 @@ export default function DrawerContent({
   const router = useRouter();
   const { config } = useRemoteConfig();
   const {
-    flags: { isGarageEnabled },
+    flags: { isGarageEnabled, isGbfsValidatorEnabled },
   } = useUserFeatureFlags();
   const t = useTranslations('common');
   const tFeeds = useTranslations('feeds');
@@ -213,7 +213,7 @@ export default function DrawerContent({
             >
               {t('gtfsRtValidator')}
             </Button>
-            {config.gbfsValidator ? (
+            {isGbfsValidatorEnabled ? (
               <Button
                 variant='text'
                 sx={mobileNavElementStyle}

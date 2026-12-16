@@ -37,6 +37,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { OpenInNew } from '@mui/icons-material';
 import { useRemoteConfig } from '../context/RemoteConfigProvider';
+import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 import { fontFamily } from '../Theme';
 import { defaultRemoteConfigValues } from '../interface/RemoteConfig';
 import {
@@ -50,7 +51,6 @@ import HeaderSearchBar from './HeaderSearchBar';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useAuthSession } from './AuthSessionProvider';
-import { useUserFeatureFlags } from '../hooks/useUserFeatureFlags';
 
 // Lazy load components not needed for initial render
 const LogoutConfirmModal = dynamic(
@@ -103,7 +103,7 @@ export default function DrawerAppBar(): React.ReactElement {
   const locale = useLocale();
   const { config } = useRemoteConfig();
   const {
-    flags: { isGarageEnabled },
+    flags: { isGarageEnabled, isGbfsValidatorEnabled },
   } = useUserFeatureFlags();
   const tCommon = useTranslations('common');
 
@@ -162,6 +162,12 @@ export default function DrawerAppBar(): React.ReactElement {
     }, 80);
   };
 
+  // A menu item click navigates without the pointer leaving the menu, so close it here.
+  const closeToolsMenu = (): void => {
+    clearTimeout(toolsCloseTimer.current);
+    setToolsAnchorEl(null);
+  };
+
   const [accountAnchorEl, setAccountAnchorEl] =
     React.useState<null | HTMLElement>(null);
   const accountCloseTimer =
@@ -176,6 +182,11 @@ export default function DrawerAppBar(): React.ReactElement {
     accountCloseTimer.current = setTimeout(() => {
       setAccountAnchorEl(null);
     }, 80);
+  };
+
+  const closeAccountMenu = (): void => {
+    clearTimeout(accountCloseTimer.current);
+    setAccountAnchorEl(null);
   };
 
   React.useEffect(() => {
@@ -369,6 +380,7 @@ export default function DrawerAppBar(): React.ReactElement {
                     </Typography>
                     <MenuList dense>
                       <HeaderMenuItem
+                        onClick={closeToolsMenu}
                         component='a'
                         href='https://gtfs-validator.mobilitydata.org/'
                         target='_blank'
@@ -378,6 +390,7 @@ export default function DrawerAppBar(): React.ReactElement {
                         <OpenInNew fontSize='small' sx={{ ml: 0.5 }} />
                       </HeaderMenuItem>
                       <HeaderMenuItem
+                        onClick={closeToolsMenu}
                         component='a'
                         href='https://github.com/MobilityData/gtfs-realtime-validator'
                         target='_blank'
@@ -386,12 +399,17 @@ export default function DrawerAppBar(): React.ReactElement {
                         {tCommon('gtfsRtValidator')}
                         <OpenInNew fontSize='small' sx={{ ml: 0.5 }} />
                       </HeaderMenuItem>
-                      {config.gbfsValidator ? (
-                        <HeaderMenuItem component={Link} href='/gbfs-validator'>
+                      {isGbfsValidatorEnabled ? (
+                        <HeaderMenuItem
+                          onClick={closeToolsMenu}
+                          component={Link}
+                          href='/gbfs-validator'
+                        >
                           {tCommon('gbfsValidator')}
                         </HeaderMenuItem>
                       ) : (
                         <HeaderMenuItem
+                          onClick={closeToolsMenu}
                           component='a'
                           href='https://gbfs-validator.mobilitydata.org/'
                           target='_blank'
@@ -420,6 +438,7 @@ export default function DrawerAppBar(): React.ReactElement {
                         </Typography>
                         <MenuList dense>
                           <HeaderMenuItem
+                            onClick={closeToolsMenu}
                             component={Link}
                             href='/gtfs-feature-tracker'
                           >
@@ -474,6 +493,7 @@ export default function DrawerAppBar(): React.ReactElement {
                           {gtfsMetricsNavItems.map((item) => (
                             <HeaderMenuItem
                               key={item.title}
+                              onClick={closeToolsMenu}
                               component={Link}
                               href={item.target}
                             >
@@ -486,6 +506,7 @@ export default function DrawerAppBar(): React.ReactElement {
                           {gbfsMetricsNavItems.map((item) => (
                             <HeaderMenuItem
                               key={item.title}
+                              onClick={closeToolsMenu}
                               component={Link}
                               href={item.target}
                             >
@@ -556,16 +577,22 @@ export default function DrawerAppBar(): React.ReactElement {
                     data-cy='accountDetailsHeader'
                     component={Link}
                     href='/account'
+                    onClick={closeAccountMenu}
                   >
                     {tCommon('accountDetails')}
                   </HeaderMenuItem>
-                  <HeaderMenuItem component={Link} href='/account/api-access'>
+                  <HeaderMenuItem
+                    component={Link}
+                    href='/account/api-access'
+                    onClick={closeAccountMenu}
+                  >
                     API Access
                   </HeaderMenuItem>
                   {config.isNotificationsEnabled && (
                     <HeaderMenuItem
                       component={Link}
                       href='/account/notifications'
+                      onClick={closeAccountMenu}
                     >
                       Notifications
                     </HeaderMenuItem>

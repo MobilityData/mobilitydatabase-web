@@ -18,6 +18,8 @@ export interface UserFeatureFlags {
   isGarageEnabled: boolean;
   /** Show the validation report and its tours for catalog datasets in the Garage viewer */
   isGarageQualityEnabled: boolean;
+  /** Point validator links at the in-app GBFS validator instead of the legacy one */
+  isGbfsValidatorEnabled: boolean;
 }
 
 /** Default values returned when the cookie is absent or a flag is not set for the user. */
@@ -27,6 +29,7 @@ export const defaultUserFeatureFlags: UserFeatureFlags = {
   isSealEnabled: false,
   isGarageEnabled: false,
   isGarageQualityEnabled: false,
+  isGbfsValidatorEnabled: false,
 };
 
 /** Union of all known feature flag IDs — derived from UserFeatureFlags. */

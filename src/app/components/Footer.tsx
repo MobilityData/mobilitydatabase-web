@@ -17,7 +17,7 @@ const Footer: React.FC = () => {
   const t = useTranslations('footer');
   const { config } = useRemoteConfig();
   const {
-    flags: { isSealEnabled },
+    flags: { isSealEnabled, isGbfsValidatorEnabled },
   } = useUserFeatureFlags();
   const FOOTER_COLUMN_WIDTH = '185px';
   const SlackSvg = (
@@ -99,7 +99,7 @@ const Footer: React.FC = () => {
               {t('links.gtfsRtValidator')}{' '}
               <OpenInNew sx={{ fontSize: '1rem', verticalAlign: 'middle' }} />
             </FooterLink>
-            {config.gbfsValidator ? (
+            {isGbfsValidatorEnabled ? (
               <FooterLink href='/gbfs-validator'>
                 {t('links.gbfsValidator')}{' '}
               </FooterLink>

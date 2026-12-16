@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import React, { useState } from 'react';
 import { AlertErrorBoxStyles } from './ValidationReport.styles';
+import { describeValidatorFailure } from './validatorFailure';
 
 interface ValidationErrorAlertProps {
   validationError: string | null;
@@ -64,7 +65,7 @@ export function ValidationErrorAlert({
           </Box>
         </AlertTitle>
         <Typography variant='body2' sx={{ mb: 1 }}>
-          We couldn&apos;t validate the feed at the URL above. Details:
+          {describeValidatorFailure(errorText)} Details:
         </Typography>
         <Box component='pre' sx={AlertErrorBoxStyles(theme, showDetails)}>
           {errorText}

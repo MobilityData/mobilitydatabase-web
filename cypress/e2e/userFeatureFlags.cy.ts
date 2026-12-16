@@ -33,6 +33,7 @@ const ALL_DEFAULTS = {
   isSealEnabled: false,
   isGarageEnabled: false,
   isGarageQualityEnabled: false,
+  isGbfsValidatorEnabled: false,
 };
 
 interface MockFeature {

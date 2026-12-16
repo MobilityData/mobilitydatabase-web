@@ -1,6 +1,30 @@
 import { type GBFSVersionType } from '../../../services/feeds/utils';
 import { sortGbfsVersions } from '../Feed.functions';
-import { getGbfsFeatures } from './GbfsVersions';
+import { getGbfsFeatures, getGbfsValidationReportUrl } from './GbfsVersions';
+
+// The real modules pull in Firebase and ESM-only next-intl navigation, which
+// these pure-function tests don't need.
+jest.mock('../../../hooks/useUserFeatureFlags', () => ({
+  useUserFeatureFlags: jest.fn(),
+}));
+jest.mock('../../../../i18n/navigation', () => ({ Link: 'a' }));
+
+describe('getGbfsValidationReportUrl', () => {
+  const url = 'https://example.com/gbfs.json?key=a&b=1';
+
+  it('points to the in-app validator when the flag is on', () => {
+    expect(getGbfsValidationReportUrl(url, true)).toBe(
+      '/gbfs-validator?AutoDiscoveryUrl=' +
+        'https%3A%2F%2Fexample.com%2Fgbfs.json%3Fkey%3Da%26b%3D1',
+    );
+  });
+
+  it('points to the legacy validator when the flag is off', () => {
+    expect(getGbfsValidationReportUrl(url, false)).toBe(
+      `https://gbfs-validator.mobilitydata.org/validator?url=${url}`,
+    );
+  });
+});
 
 describe('getGbfsFeatures', () => {
   it('returns an empty array if endpoints is undefined', () => {
