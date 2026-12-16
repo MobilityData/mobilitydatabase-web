@@ -1,6 +1,5 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './garage-api-types';
-import { generateAuthMiddlewareWithToken } from './api-auth-middleware';
 import { getDatasetGtfs } from './feeds';
 import { getUserAccessToken } from './profile-service';
 
@@ -42,24 +41,28 @@ const garageClient = createClient<paths>({
 });
 
 /**
+ * The current user's token, set on each request: calls overlap (the dataset
+ * list, a dataset and the viewer all poll), so a middleware added to and
+ * removed from the shared client could leave one of them without it.
+ */
+const authHeaders = async (): Promise<{ Authorization: string }> => ({
+  Authorization: `Bearer ${await getUserAccessToken()}`,
+});
+
+/**
  * Retrieve the current user's datasets, newest first. Expired datasets are
  * not returned.
  */
 export const getUserDatasets = async (): Promise<UserDataset[]> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { data, error, response } = await garageClient.GET(
-      '/v1/garage/datasets',
-    );
-    if (error !== undefined) {
-      throw new GarageApiError('Failed to retrieve datasets', response.status);
-    }
-    return data ?? [];
-  } finally {
-    garageClient.eject(authMiddleware);
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.GET(
+    '/v1/garage/datasets',
+    { headers },
+  );
+  if (error !== undefined) {
+    throw new GarageApiError('Failed to retrieve datasets', response.status);
   }
+  return data ?? [];
 };
 
 /**
@@ -69,26 +72,21 @@ export const getUserDatasets = async (): Promise<UserDataset[]> => {
 export const getUserDataset = async (
   id: string,
 ): Promise<UserDataset | null> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { data, error, response } = await garageClient.GET(
-      '/v1/garage/datasets/{id}',
-      {
-        params: { path: { id } },
-      },
-    );
-    if (response.status === 404) {
-      return null;
-    }
-    if (error !== undefined || data === undefined) {
-      throw new GarageApiError('Failed to retrieve dataset', response.status);
-    }
-    return data;
-  } finally {
-    garageClient.eject(authMiddleware);
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.GET(
+    '/v1/garage/datasets/{id}',
+    {
+      params: { path: { id } },
+      headers,
+    },
+  );
+  if (response.status === 404) {
+    return null;
   }
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError('Failed to retrieve dataset', response.status);
+  }
+  return data;
 };
 
 /**
@@ -99,23 +97,18 @@ export const createUserDatasetUpload = async (
   filename: string,
   sizeBytes: number,
 ): Promise<UploadUserDatasetResponse> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { data, error, response } = await garageClient.POST(
-      '/v1/garage/datasets:upload',
-      {
-        body: { filename, size_bytes: sizeBytes },
-      },
-    );
-    if (error !== undefined || data === undefined) {
-      throw new GarageApiError('Failed to create dataset', response.status);
-    }
-    return data;
-  } finally {
-    garageClient.eject(authMiddleware);
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.POST(
+    '/v1/garage/datasets:upload',
+    {
+      body: { filename, size_bytes: sizeBytes },
+      headers,
+    },
+  );
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError('Failed to create dataset', response.status);
   }
+  return data;
 };
 
 /**
@@ -123,21 +116,16 @@ export const createUserDatasetUpload = async (
  * already gone counts as deleted.
  */
 export const deleteUserDataset = async (id: string): Promise<void> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { error, response } = await garageClient.DELETE(
-      '/v1/garage/datasets/{id}',
-      {
-        params: { path: { id } },
-      },
-    );
-    if (error !== undefined && response.status !== 404) {
-      throw new GarageApiError('Failed to delete dataset', response.status);
-    }
-  } finally {
-    garageClient.eject(authMiddleware);
+  const headers = await authHeaders();
+  const { error, response } = await garageClient.DELETE(
+    '/v1/garage/datasets/{id}',
+    {
+      params: { path: { id } },
+      headers,
+    },
+  );
+  if (error !== undefined && response.status !== 404) {
+    throw new GarageApiError('Failed to delete dataset', response.status);
   }
 };
 
@@ -204,27 +192,21 @@ export const getGtfsDatasetParquet = async (
   id: string,
   signal?: AbortSignal,
 ): Promise<GtfsDatasetParquet | null> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { data, error, response } = await garageClient.GET(
-      '/v1/garage/gtfs_datasets/{id}/parquet',
-      { params: { path: { id } }, signal },
-    );
-    if (response.status === 404) {
-      return null;
-    }
-    if (error !== undefined || data === undefined) {
-      throw new GarageApiError(
-        'Failed to retrieve the dataset conversion',
-        response.status,
-      );
-    }
-    return data;
-  } finally {
-    garageClient.eject(authMiddleware);
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.GET(
+    '/v1/garage/gtfs_datasets/{id}/parquet',
+    { params: { path: { id } }, headers, signal },
+  );
+  if (response.status === 404) {
+    return null;
   }
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError(
+      'Failed to retrieve the dataset conversion',
+      response.status,
+    );
+  }
+  return data;
 };
 
 /**
@@ -235,24 +217,18 @@ export const convertGtfsDatasetToParquet = async (
   id: string,
   signal?: AbortSignal,
 ): Promise<GtfsDatasetParquet> => {
-  const accessToken = await getUserAccessToken();
-  const authMiddleware = generateAuthMiddlewareWithToken(accessToken);
-  garageClient.use(authMiddleware);
-  try {
-    const { data, error, response } = await garageClient.POST(
-      '/v1/garage/gtfs_datasets/{id}/parquet',
-      { params: { path: { id } }, signal },
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.POST(
+    '/v1/garage/gtfs_datasets/{id}/parquet',
+    { params: { path: { id } }, headers, signal },
+  );
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError(
+      'Failed to start the dataset conversion',
+      response.status,
     );
-    if (error !== undefined || data === undefined) {
-      throw new GarageApiError(
-        'Failed to start the dataset conversion',
-        response.status,
-      );
-    }
-    return data;
-  } finally {
-    garageClient.eject(authMiddleware);
   }
+  return data;
 };
 
 /**
