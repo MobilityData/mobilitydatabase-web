@@ -16,12 +16,14 @@ import {
   getGtfsDatasetParquet,
   getGtfsDatasetReportUrl,
   getUserDataset,
+  type UserDataset,
 } from '../../../services/garage-service';
 import {
   catalogDatasetState,
   type UserDatasetMessages,
   userDatasetState,
 } from '../lib/datasetState';
+import { DATASET_POLL_INTERVAL_MS } from '../lib/garageDatasets';
 import { garageQualityOptions } from '../lib/qualityOptions';
 
 export type GarageDatasetKind = 'user' | 'catalog';
@@ -33,6 +35,11 @@ interface GarageDatasetViewerProps {
   datasetId: string;
   /** Named in the viewer's waiting line. */
   description: string;
+  /**
+   * Each state the viewer polls for a user dataset, so the page can show it
+   * without polling the same dataset itself.
+   */
+  onUserDataset?: (dataset: UserDataset | null) => void;
 }
 
 function datasetProvider(
@@ -40,6 +47,7 @@ function datasetProvider(
   datasetId: string,
   messages: UserDatasetMessages,
   openSource: (baseUrl: string) => ParquetSource,
+  onUserDataset: (dataset: UserDataset | null) => void,
 ): DatasetProvider {
   if (kind === 'catalog') {
     return {
@@ -55,8 +63,11 @@ function datasetProvider(
     };
   }
   return {
-    status: async () =>
-      userDatasetState(await getUserDataset(datasetId), messages, openSource),
+    status: async () => {
+      const dataset = await getUserDataset(datasetId);
+      onUserDataset(dataset);
+      return userDatasetState(dataset, messages, openSource);
+    },
   };
 }
 
@@ -69,6 +80,7 @@ export default function GarageDatasetViewer({
   kind,
   datasetId,
   description,
+  onUserDataset,
 }: GarageDatasetViewerProps): React.ReactElement {
   const t = useTranslations('garage.viewer');
   const container = React.useRef<HTMLDivElement>(null);
@@ -84,6 +96,9 @@ export default function GarageDatasetViewer({
   const modeAtMount = React.useRef(mode);
   modeAtMount.current = mode;
   const viewerRef = React.useRef<Viewer | undefined>(undefined);
+  // A ref, so a new callback each render doesn't mount the viewer again.
+  const onUserDatasetRef = React.useRef(onUserDataset);
+  onUserDatasetRef.current = onUserDataset;
 
   React.useEffect(() => {
     const host = container.current;
@@ -102,6 +117,7 @@ export default function GarageDatasetViewer({
 
     mountDataset(root, {
       description,
+      pollMs: DATASET_POLL_INTERVAL_MS,
       map: mapPart,
       theme: { mode: modeAtMount.current },
       quality: garageQualityOptions(
@@ -117,6 +133,11 @@ export default function GarageDatasetViewer({
           const source = new ParquetSource({ baseUrl, name: description });
           sources.push(source);
           return source;
+        },
+        (dataset) => {
+          if (!cancelled) {
+            onUserDatasetRef.current?.(dataset);
+          }
         },
       ),
     }).then(

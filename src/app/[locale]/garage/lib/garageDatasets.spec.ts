@@ -1,9 +1,7 @@
 import type { UserDataset } from '../../../services/garage-service';
 import {
   datasetBaseUrl,
-  DATASET_POLL_INTERVAL_MS,
   DATASETS_POLL_INTERVAL_MS,
-  datasetRefreshInterval,
   datasetsRefreshInterval,
   formatFileSize,
   isDatasetInProgress,
@@ -48,20 +46,6 @@ describe('isDatasetInProgress', () => {
   it('is false once the dataset settles', () => {
     expect(isDatasetInProgress(dataset('ready'), created)).toBe(false);
     expect(isDatasetInProgress(dataset('failed'), created)).toBe(false);
-  });
-});
-
-describe('datasetRefreshInterval', () => {
-  it('polls a dataset in progress', () => {
-    expect(datasetRefreshInterval(dataset('running'))).toBe(
-      DATASET_POLL_INTERVAL_MS,
-    );
-  });
-
-  it('stops polling a settled, missing or unloaded dataset', () => {
-    expect(datasetRefreshInterval(dataset('ready'))).toBe(0);
-    expect(datasetRefreshInterval(null)).toBe(0);
-    expect(datasetRefreshInterval(undefined)).toBe(0);
   });
 });
 

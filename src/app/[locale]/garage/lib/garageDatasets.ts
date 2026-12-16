@@ -3,7 +3,7 @@ import type {
   UserDatasetStatus,
 } from '../../../services/garage-service';
 
-/** How often to refresh a dataset while it is being uploaded or converted. */
+/** How often the viewer refreshes a dataset while it is being uploaded or converted. */
 export const DATASET_POLL_INTERVAL_MS = 3000;
 
 /** How often to refresh the dataset list while any of them is in progress. */
@@ -43,15 +43,6 @@ export function isDatasetInProgress(
     dataset.status === 'pending_upload' &&
     now - new Date(dataset.created_at).getTime() < UPLOAD_WINDOW_MS
   );
-}
-
-/** SWR refresh interval for one dataset: poll until it settles. */
-export function datasetRefreshInterval(
-  dataset: UserDataset | null | undefined,
-): number {
-  return dataset != null && isDatasetInProgress(dataset)
-    ? DATASET_POLL_INTERVAL_MS
-    : 0;
 }
 
 /** SWR refresh interval for the dataset list: poll while any dataset is in progress. */

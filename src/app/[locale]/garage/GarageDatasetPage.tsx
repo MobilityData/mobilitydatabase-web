@@ -26,7 +26,6 @@ import {
 import { GARAGE_TARGET } from '../../constants/Navigation';
 import DatasetInfoButton from './components/DatasetInfoButton';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
-import { datasetRefreshInterval } from './lib/garageDatasets';
 
 const GarageDatasetViewer = dynamic(
   async () => await import('./components/GarageDatasetViewer'),
@@ -54,24 +53,36 @@ export default function GarageDatasetPage({
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
+  // Loaded once: while the dataset uploads or converts, the viewer polls it
+  // and hands each state over through `handleUserDataset`.
   const {
     data: dataset,
     error: loadError,
     isLoading,
+    mutate,
   } = useSWR(
     isAuthenticated && uid != null
       ? [GARAGE_DATASET_SWR_KEY, uid, datasetId]
       : null,
     async ([, , id]: [string, string, string]) => await getUserDataset(id),
-    {
-      // A dataset being deleted is about to be gone: polling it would flash
+  );
+
+  const isDeletingRef = React.useRef(false);
+  isDeletingRef.current = isDeleting;
+  const handleUserDataset = React.useCallback(
+    (polled: UserDataset | null): void => {
+      // A dataset being deleted is about to be gone: showing that would flash
       // "not found" before the page navigates away.
-      refreshInterval: (current) =>
-        isDeleting ? 0 : datasetRefreshInterval(current),
+      if (isDeletingRef.current) {
+        return;
+      }
+      mutate(polled, { revalidate: false }).catch(() => undefined);
     },
+    [mutate],
   );
 
   const handleDelete = (): void => {
+    isDeletingRef.current = true;
     setIsDeleting(true);
     deleteUserDataset(datasetId)
       .then(async () => {
@@ -86,6 +97,7 @@ export default function GarageDatasetPage({
         });
       })
       .catch(() => {
+        isDeletingRef.current = false;
         setIsDeleting(false);
         setActionError(t('deleteError'));
       });
@@ -166,6 +178,7 @@ export default function GarageDatasetPage({
         kind='user'
         datasetId={dataset.id}
         description={dataset.filename}
+        onUserDataset={handleUserDataset}
       />
       <DeleteDatasetDialog
         open={deleteOpen}
