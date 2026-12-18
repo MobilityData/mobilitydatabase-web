@@ -3,6 +3,7 @@
 import * as React from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
+import { type NetworkTiles } from 'gtfs-garage-web';
 import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { Link as LocaleLink } from '../../../i18n/navigation';
@@ -19,11 +20,14 @@ export default function GarageCatalogBrowser({
   feedId,
   datasetId,
   provider,
+  pmtiles,
 }: {
   feedId: string;
   datasetId: string;
   /** The feed's main provider, as the feed page titles it. */
   provider?: string;
+  /** The catalog PMTiles built for this dataset, if any. */
+  pmtiles?: NetworkTiles;
 }): React.ReactElement {
   const t = useTranslations('garage');
   const title =
@@ -54,6 +58,7 @@ export default function GarageCatalogBrowser({
         kind='catalog'
         datasetId={datasetId}
         description={title}
+        pmtiles={pmtiles}
       />
     </Box>
   );
