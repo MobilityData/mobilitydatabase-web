@@ -1,4 +1,9 @@
-import { feedIdOfDataset, garagePmtiles } from './catalogPmtiles';
+import type { AllFeedType } from '../../../services/feeds/utils';
+import {
+  catalogFeedPmtiles,
+  feedIdOfDataset,
+  garagePmtiles,
+} from './catalogPmtiles';
 
 const BASE = 'https://files.example.org';
 const DATASET = 'mdb-2154-202610090030';
@@ -43,5 +48,40 @@ describe('garagePmtiles', () => {
     expect(garagePmtiles('catalog', DATASET, DATASET)?.routes).toMatch(
       /^https:\/\/([a-z]+-)?files\.mobilitydatabase\.org\/mdb-2154\//,
     );
+  });
+});
+
+describe('catalogFeedPmtiles', () => {
+  const feed = (visualizationDatasetId?: string): AllFeedType =>
+    ({
+      id: 'mdb-2154',
+      visualization_dataset_id: visualizationDatasetId,
+    }) as AllFeedType;
+
+  it("reads the feed's visualization dataset even without data_type", () => {
+    expect(
+      catalogFeedPmtiles('mdb-2154', DATASET, feed(DATASET), BASE)?.stops,
+    ).toBe(`${BASE}/mdb-2154/${DATASET}/pmtiles/stops.pmtiles`);
+  });
+
+  it('gives none when the feed points at another dataset or none', () => {
+    expect(
+      catalogFeedPmtiles('mdb-2154', DATASET, feed('mdb-2154-1'), BASE),
+    ).toBeUndefined();
+    expect(
+      catalogFeedPmtiles('mdb-2154', DATASET, feed(), BASE),
+    ).toBeUndefined();
+  });
+
+  it('gives none when the feed could not be read', () => {
+    expect(
+      catalogFeedPmtiles('mdb-2154', DATASET, undefined, BASE),
+    ).toBeUndefined();
+  });
+
+  it("gives none when the dataset is not the URL feed's", () => {
+    expect(
+      catalogFeedPmtiles('mdb-1', DATASET, feed(DATASET), BASE),
+    ).toBeUndefined();
   });
 });

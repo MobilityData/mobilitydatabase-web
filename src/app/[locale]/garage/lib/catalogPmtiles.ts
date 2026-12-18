@@ -1,4 +1,5 @@
 import type { NetworkTiles } from 'gtfs-garage-web';
+import type { AllFeedType, GTFSFeedType } from '../../../services/feeds/utils';
 import { getFeedFilesBaseUrl } from '../../../utils/config';
 import type { GarageDatasetKind } from '../components/GarageDatasetViewer';
 
@@ -39,4 +40,33 @@ export function garagePmtiles(
     routes: `${base}/routes.pmtiles`,
     stops: `${base}/stops.pmtiles`,
   };
+}
+
+/**
+ * The PMTiles for a catalog dataset opened under a feed's URL, from that
+ * feed as the API returned it.
+ *
+ * None unless the dataset belongs to that very feed: the tiles must be looked
+ * up on the dataset's own feed, and the Garage links always open a dataset
+ * under it, so a mismatched URL draws from the data instead.
+ */
+export function catalogFeedPmtiles(
+  feedId: string,
+  datasetId: string,
+  feed: AllFeedType | undefined,
+  filesBaseUrl: string = getFeedFilesBaseUrl(),
+): NetworkTiles | undefined {
+  if (feed == undefined || feedIdOfDataset(datasetId) !== feedId) {
+    return undefined;
+  }
+  // Fetched as a GTFS feed, so read like the feed page does: `data_type` is
+  // optional in the API types and must not decide this.
+  const visualizationDatasetId = (feed as GTFSFeedType)
+    ?.visualization_dataset_id;
+  return garagePmtiles(
+    'catalog',
+    datasetId,
+    visualizationDatasetId,
+    filesBaseUrl,
+  );
 }

@@ -1,12 +1,9 @@
 import { type ReactElement } from 'react';
 import { formatProvidersSorted } from '../../../../../screens/Feed/Feed.functions';
-import {
-  type AllFeedType,
-  isGtfsFeedType,
-} from '../../../../../services/feeds/utils';
+import { type AllFeedType } from '../../../../../services/feeds/utils';
 import { fetchGuestFeedData } from '../../../../feeds/[feedDataType]/[feedId]/lib/guest-feed-data';
 import GarageCatalogBrowser from '../../../GarageCatalogBrowser';
-import { feedIdOfDataset, garagePmtiles } from '../../../lib/catalogPmtiles';
+import { catalogFeedPmtiles } from '../../../lib/catalogPmtiles';
 
 interface PageProps {
   params: Promise<{ feedId: string; datasetId: string }>;
@@ -28,24 +25,14 @@ export default async function GarageCatalogBrowsePage({
   params,
 }: PageProps): Promise<ReactElement> {
   const { feedId, datasetId } = await params;
-  // The tiles are looked up on the dataset's own feed, not the one in the
-  // URL. The two are usually the same, and then this is one cached fetch.
-  const datasetFeedId = feedIdOfDataset(datasetId);
-  const [feed, datasetFeed] = await Promise.all([
-    guestFeed(feedId),
-    datasetFeedId != undefined ? guestFeed(datasetFeedId) : undefined,
-  ]);
+  const feed = await guestFeed(feedId);
   const provider = formatProvidersSorted(feed?.provider ?? '')[0];
-  const visualizationDatasetId =
-    datasetFeed != undefined && isGtfsFeedType(datasetFeed)
-      ? datasetFeed.visualization_dataset_id
-      : undefined;
   return (
     <GarageCatalogBrowser
       feedId={feedId}
       datasetId={datasetId}
       provider={provider}
-      pmtiles={garagePmtiles('catalog', datasetId, visualizationDatasetId)}
+      pmtiles={catalogFeedPmtiles(feedId, datasetId, feed)}
     />
   );
 }
