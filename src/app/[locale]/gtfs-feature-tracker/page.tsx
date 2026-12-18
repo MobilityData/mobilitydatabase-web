@@ -6,7 +6,9 @@ import GtfsFeatureTracker from './components/GtfsFeatureTracker';
 import { fetchTrackerData } from './lib/fetchTrackerData';
 
 export const dynamic = 'force-static';
-export const revalidate = 86400; // Revalidate every day
+// The spreadsheet is the source of truth; an hourly ISR pass is what makes a
+// sheet edit show up without a deploy.
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'GTFS Features Adoption Tracker | Mobility Database',
@@ -36,13 +38,16 @@ export default async function GtfsFeatureTrackerPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const { features, consumers, knownFields } = await fetchTrackerData();
+  const { features, consumers, fields, recentAdoptions, updates } =
+    await fetchTrackerData();
 
   return (
     <GtfsFeatureTracker
       features={features}
       consumers={consumers}
-      knownFields={knownFields}
+      fields={fields}
+      recentAdoptions={recentAdoptions}
+      updates={updates}
     />
   );
 }

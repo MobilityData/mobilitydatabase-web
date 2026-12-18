@@ -312,6 +312,7 @@ interval doesn't fire under CI's `next start`.
 | `docs/Authentication.md` | GCIP/IAP token flow, `md_session`, env vars, mock mode, troubleshooting |
 | `docs/user-feature-flags.md` | Per-user flags: cookie + BroadcastChannel, adding a flag, design rationale |
 | `docs/feed-detail-caching-flow.md` | Feed-detail caching and revalidation (Mermaid) |
+| `docs/gtfs-feature-tracker.md` | The tracker's Google Sheet contract: every tab, column and rule |
 | `docs/ssg-initial-flow.md` | Build-time SSG and hydration path (Mermaid) |
 | `src/app/api/revalidate/README.md` | Revalidate endpoint request/response contract |
 
