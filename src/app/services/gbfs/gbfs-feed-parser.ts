@@ -11,6 +11,7 @@ import {
   type GbfsGeofencingData,
   type GbfsGeofencingZone,
 } from './gbfs-feed-types';
+import { isAggregateFeed } from './aggregate-feed';
 
 // ─── Auto-Discovery Parsing ─────────────────────────────────────────────────
 
@@ -72,34 +73,38 @@ export function autoDiscoveryLanguage(
     : langKeys[0];
 }
 
+/** The files auto-discovery lists, in `language` for v1.x–2.x. */
+function autoDiscoveryFeeds(
+  autoDiscovery: Record<string, unknown>,
+  language?: string,
+): GbfsAutoDiscoveryFeed[] {
+  const data = autoDiscovery.data as Record<string, unknown> | undefined;
+  if (data == null) return [];
+
+  // v3.0: data.feeds is an array directly
+  if (Array.isArray(data.feeds)) return data.feeds as GbfsAutoDiscoveryFeed[];
+
+  // v1.x–2.x: data.{lang}.feeds
+  const selectedLang = autoDiscoveryLanguage(autoDiscovery, language);
+  if (selectedLang == null) return [];
+  const langData = data[selectedLang] as Record<string, unknown> | undefined;
+  return Array.isArray(langData?.feeds)
+    ? (langData.feeds as GbfsAutoDiscoveryFeed[])
+    : [];
+}
+
 /**
  * Extract feed URLs from a GBFS auto-discovery response.
  * Handles both v3.0 (flat) and v1.x–2.x (language-nested) structures.
+ * Empty for an aggregate feed, which has no single set of files.
  * @param language - Preferred language for v1.x–2.x feeds. Falls back to first available.
  */
 export function parseAutoDiscovery(
   autoDiscovery: Record<string, unknown>,
   language?: string,
 ): GbfsFeedUrls {
-  const data = autoDiscovery.data as Record<string, unknown> | undefined;
-  if (data == null) return {};
-
-  let feeds: GbfsAutoDiscoveryFeed[] = [];
-
-  // v3.0: data.feeds is an array directly
-  if (Array.isArray(data.feeds)) {
-    feeds = data.feeds as GbfsAutoDiscoveryFeed[];
-  } else {
-    // v1.x–2.x: data.{lang}.feeds
-    const selectedLang = autoDiscoveryLanguage(autoDiscovery, language);
-
-    if (selectedLang != null) {
-      const langData = data[selectedLang] as Record<string, unknown>;
-      if (langData != null && Array.isArray(langData.feeds)) {
-        feeds = langData.feeds as GbfsAutoDiscoveryFeed[];
-      }
-    }
-  }
+  const feeds = autoDiscoveryFeeds(autoDiscovery, language);
+  if (isAggregateFeed(feeds)) return {};
 
   const urls: GbfsFeedUrls = {};
   for (const feed of feeds) {
@@ -415,6 +420,9 @@ export function buildGbfsFeedData(
 
   return {
     version,
+    isAggregate: isAggregateFeed(
+      autoDiscoveryFeeds(responses.autoDiscovery, responses.language),
+    ),
     systemInfo,
     stations: mergedStations,
     stationStatusIds: statuses.map((s) => s.station_id),

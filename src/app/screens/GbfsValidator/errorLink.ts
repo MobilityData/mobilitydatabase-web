@@ -91,7 +91,8 @@ export function readErrorLink(params: {
 
 /**
  * `search` with the error link replaced by `link` (or removed when null).
- * Every other parameter, `AutoDiscoveryUrl` and `lang` included, is kept.
+ * Every other parameter is kept, `AutoDiscoveryUrl`, `lang` and `system` (the
+ * open system of an aggregate feed) included.
  */
 export function withErrorLink(
   search: string,
@@ -123,7 +124,10 @@ export function replaceErrorLink(
   link: ErrorLink | null,
   lang?: string | null,
 ): void {
-  const search = withErrorLink(window.location.search, link, lang);
+  replaceSearch(withErrorLink(window.location.search, link, lang));
+}
+
+function replaceSearch(search: string): void {
   // `null` state, as in the Next docs: Next only syncs replaceState calls that
   // do not carry its own router state.
   window.history.replaceState(
@@ -131,6 +135,23 @@ export function replaceErrorLink(
     '',
     `${window.location.pathname}${search}${window.location.hash}`,
   );
+}
+
+/**
+ * `search` showing `system` of an aggregate feed (none when null). The error
+ * link goes: it points into the previous system's files.
+ */
+export function withSystem(search: string, system: string | null): string {
+  const params = new URLSearchParams(withErrorLink(search, null));
+  if (system == null) params.delete('system');
+  else params.set('system', system);
+  const qs = params.toString();
+  return qs === '' ? '' : `?${qs}`;
+}
+
+/** Point the address bar at a system, as replaceErrorLink does at an error. */
+export function replaceSystem(system: string | null): void {
+  replaceSearch(withSystem(window.location.search, system));
 }
 
 export interface ResolvedErrorLink {

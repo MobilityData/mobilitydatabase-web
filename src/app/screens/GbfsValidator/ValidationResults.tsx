@@ -23,6 +23,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import {
   Fragment,
@@ -36,6 +37,7 @@ import SectionContainer from '../../components/SectionContainer';
 import { langCodeToName } from '../../services/feeds/utils';
 import type { GbfsFeedData } from '../../services/gbfs/gbfs-feed-types';
 import type { ValidationResult } from '../../store/gbfs-validator-reducer';
+import { SHARED_FILES_ID, splitBySystem } from './aggregateSystems';
 import {
   distinctFiles,
   groupErrorsByFile,
@@ -45,7 +47,12 @@ import {
   type GbfsFile,
 } from './errorGrouping';
 import { errorRowLabel } from './errorLabel';
-import { readErrorLink, replaceErrorLink, resolveErrorLink } from './errorLink';
+import {
+  readErrorLink,
+  replaceErrorLink,
+  replaceSystem,
+  resolveErrorLink,
+} from './errorLink';
 import { getErrorLocation } from './mapErrorOverlay';
 import {
   initialOccurrenceCount,
@@ -54,6 +61,7 @@ import {
 } from './occurrenceBatch';
 import { recordLabel, reportedValue } from './recordLabel';
 import { isInLanguage, useReportLanguage } from './reportLanguage';
+import { SystemList } from './SystemList';
 import {
   rowButtonOutlineErrorSx,
   rowButtonOutlinePrimarySx,
@@ -734,7 +742,8 @@ interface ValidationResultsProps {
  * The "Validation results" section: one card per file (errors first), each
  * holding a table of its problems (count, field, problem, data path). A row
  * opens to the records it affects, each with Details and, when the map can
- * place it, See on map. Bilingual feeds get language tabs.
+ * place it, See on map. Bilingual feeds get language tabs. Aggregate feeds
+ * list their systems instead, and show the files of the open one.
  */
 export default function ValidationResults({
   validationResult,
@@ -753,15 +762,28 @@ export default function ValidationResults({
   const link = useMemo(() => readErrorLink(searchParams), [searchParams]);
   const { languages, selectedLanguage } = useReportLanguage(validationResult);
 
-  const files = useMemo(
-    () =>
-      sortFilesByStatus(
-        groupErrorsByFile(
-          allFiles.filter((f) => isInLanguage(f, selectedLanguage)),
-        ),
-      ),
+  const t = useTranslations('gbfsValidator.aggregate');
+  const languageFiles = useMemo(
+    () => allFiles.filter((f) => isInLanguage(f, selectedLanguage)),
     [allFiles, selectedLanguage],
   );
+  const aggregate = useMemo(
+    () => splitBySystem(languageFiles),
+    [languageFiles],
+  );
+  // Like the language, the open system lives in the URL.
+  const selectedSystem = searchParams.get('system');
+  const files = useMemo(() => {
+    let shown = languageFiles;
+    if (aggregate != null) {
+      if (selectedSystem === SHARED_FILES_ID) shown = aggregate.sharedFiles;
+      else {
+        shown =
+          aggregate.systems.find((s) => s.id === selectedSystem)?.files ?? [];
+      }
+    }
+    return sortFilesByStatus(groupErrorsByFile(shown));
+  }, [languageFiles, aggregate, selectedSystem]);
 
   const resolved = useMemo(
     () => (link != null ? resolveErrorLink(files, link) : null),
@@ -829,6 +851,30 @@ export default function ValidationResults({
     feedData != null &&
     getErrorLocation(error.instancePath ?? '', fileName, feedData) != null;
 
+  const fileCards = files.map((fg, i) => (
+    <FileCard
+      // Some feeds list a file twice under different URLs (e.g. a
+      // gbfs.json per language), so the name alone isn't unique.
+      key={`${fg.fileName}-${i}`}
+      domId={
+        files.findIndex((f) => f.fileName === fg.fileName) === i
+          ? `validation-file-${fg.fileName}`
+          : `validation-file-${fg.fileName}-${i}`
+      }
+      showUrl={files.filter((f) => f.fileName === fg.fileName).length > 1}
+      fg={fg}
+      feedData={feedData}
+      canLocate={canLocate}
+      onOpenDetails={onOpenDetails}
+      onSeeOnMap={onSeeOnMap}
+      onToggleGroup={onToggleGroup(fg.fileName)}
+      linkedGroupKeys={
+        resolved?.fileName === fg.fileName ? resolved.groupKeys : []
+      }
+      activeErrorPath={link?.file === fg.fileName ? link.error : undefined}
+    />
+  ));
+
   return (
     <SectionContainer sx={{ mt: 4 }}>
       <Box
@@ -854,7 +900,9 @@ export default function ValidationResults({
                 color='text.secondary'
                 data-testid='files-without-errors'
               >
-                {`${cleanFileCount} of ${files.length} files have no errors`}
+                {aggregate != null
+                  ? t('systemCount', { count: aggregate.systems.length })
+                  : `${cleanFileCount} of ${files.length} files have no errors`}
               </Typography>
             )
           )}
@@ -899,30 +947,16 @@ export default function ValidationResults({
         </Box>
       ) : (
         validationResult != null &&
-        files.map((fg, i) => (
-          <FileCard
-            // Some feeds list a file twice under different URLs (e.g. a
-            // gbfs.json per language), so the name alone isn't unique.
-            key={`${fg.fileName}-${i}`}
-            domId={
-              files.findIndex((f) => f.fileName === fg.fileName) === i
-                ? `validation-file-${fg.fileName}`
-                : `validation-file-${fg.fileName}-${i}`
-            }
-            showUrl={files.filter((f) => f.fileName === fg.fileName).length > 1}
-            fg={fg}
-            feedData={feedData}
-            canLocate={canLocate}
-            onOpenDetails={onOpenDetails}
-            onSeeOnMap={onSeeOnMap}
-            onToggleGroup={onToggleGroup(fg.fileName)}
-            linkedGroupKeys={
-              resolved?.fileName === fg.fileName ? resolved.groupKeys : []
-            }
-            activeErrorPath={
-              link?.file === fg.fileName ? link.error : undefined
-            }
-          />
+        (aggregate != null ? (
+          <SystemList
+            aggregate={aggregate}
+            selectedId={selectedSystem}
+            onSelect={replaceSystem}
+          >
+            {fileCards}
+          </SystemList>
+        ) : (
+          fileCards
         ))
       )}
     </SectionContainer>

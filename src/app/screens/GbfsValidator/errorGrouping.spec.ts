@@ -191,4 +191,20 @@ describe('withoutLanguageRepeats', () => {
     expect(files.map((f) => f.errors?.length)).toEqual([1, 1]);
     expect(files[1].errors?.[0].message).toContain('only-in-fr');
   });
+
+  it('counts the same error in each system of an aggregate feed', () => {
+    const copy = (language: string, city: string): GbfsFile => ({
+      name: 'free_bike_status',
+      language,
+      url: `https://x/${language}/${city}/free_bike_status.json`,
+      errors: [enumError(0, 'a')],
+    });
+    const files = withoutLanguageRepeats([
+      copy('en', 'oslo'),
+      copy('en', 'paris'),
+      copy('fr', 'oslo'),
+      copy('fr', 'paris'),
+    ]);
+    expect(files.map((f) => f.errors?.length)).toEqual([1, 1, 0, 0]);
+  });
 });

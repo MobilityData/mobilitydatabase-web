@@ -51,22 +51,27 @@ export function distinctFiles(files: GbfsFile[]): GbfsFile[] {
  * feeds publish a copy of each file per language, and the validator reports
  * an error in every copy; for totals and the map an error is the same
  * problem whichever copy it was found in. (The results list shows one
- * language at a time, so it keeps every copy's errors.)
+ * language at a time, so it keeps every copy's errors.) The systems of an
+ * aggregate feed share file names within a language; their errors all count.
  */
 export function withoutLanguageRepeats(files: GbfsFile[]): GbfsFile[] {
-  const seen = new Set<string>();
-  const firstTime = (key: string): boolean => {
-    if (seen.has(key)) return false;
-    seen.add(key);
+  // The file each error was last seen in.
+  const seen = new Map<string, GbfsFile>();
+  const isNew = (key: string, file: GbfsFile): boolean => {
+    const last = seen.get(key);
+    if (last === file || (last != null && last.language !== file.language)) {
+      return false;
+    }
+    seen.set(key, file);
     return true;
   };
   return distinctFiles(files).map((f) => ({
     ...f,
     errors: (f.errors ?? []).filter((e) =>
-      firstTime(`e|${f.name ?? ''}|${e.instancePath ?? ''}|${e.message ?? ''}`),
+      isNew(`e|${f.name ?? ''}|${e.instancePath ?? ''}|${e.message ?? ''}`, f),
     ),
     systemErrors: (f.systemErrors ?? []).filter((e) =>
-      firstTime(`s|${f.name ?? ''}|${e.error ?? ''}|${e.message ?? ''}`),
+      isNew(`s|${f.name ?? ''}|${e.error ?? ''}|${e.message ?? ''}`, f),
     ),
   }));
 }

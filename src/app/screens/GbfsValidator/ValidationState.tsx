@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  AccountTreeOutlined,
   CheckCircle,
   ChevronLeft,
   Close,
@@ -52,6 +53,7 @@ import {
   selectGbfsValidationParams,
   selectGbfsValidationResult,
 } from '../../store/gbfs-validator-selectors';
+import { splitBySystem } from './aggregateSystems';
 import { markOpenedFromReport } from './expandedMapNav';
 import { ErrorDetailsDialog } from './components/ErrorDetailsDialog';
 import { ShareReportDialog } from './components/ShareReportDialog';
@@ -63,6 +65,7 @@ import {
   readErrorLink,
   replaceErrorLink,
 } from './errorLink';
+import { distinctFiles } from './errorGrouping';
 import { getErrorLocation } from './mapErrorOverlay';
 import { isInLanguage, useReportLanguage } from './reportLanguage';
 import ValidationResults, { type ErrorTarget } from './ValidationResults';
@@ -110,11 +113,15 @@ const countLabel = (n: number, noun: string): string =>
 
 function StatusChips({
   summary,
+  systemCount,
   loading,
 }: {
   summary: ValidationSummary;
+  /** How many systems an aggregate feed has; undefined for other feeds. */
+  systemCount?: number;
   loading: boolean;
 }): ReactElement {
+  const t = useTranslations('gbfsValidator.aggregate');
   if (loading) {
     return (
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -133,6 +140,17 @@ function StatusChips({
           label={`GBFS ${summary.gbfsVersion}`}
         />
       </Tooltip>
+      {systemCount != null && (
+        <Tooltip title={t('chipTooltip')} placement='top'>
+          <Chip
+            variant='outlined'
+            color='primary'
+            icon={<AccountTreeOutlined />}
+            label={t('chip', { count: systemCount })}
+            data-testid='aggregate-feed-chip'
+          />
+        </Tooltip>
+      )}
       {summary.isValidFeed ? (
         <Chip color='success' icon={<CheckCircle />} label='Valid feed' />
       ) : (
@@ -212,6 +230,17 @@ export default function ValidationState(): ReactElement {
     () => summarizeValidation(files ?? [], validatorVersion),
     [files, validatorVersion],
   );
+  const aggregate = useMemo(
+    () =>
+      splitBySystem(
+        distinctFiles(files ?? []).filter((f) =>
+          isInLanguage(f, selectedLanguage),
+        ),
+      ),
+    [files, selectedLanguage],
+  );
+  // The map draws one system; each system's own report has its map.
+  const isAggregate = aggregate != null || feedData?.isAggregate === true;
   const feedName = feedDisplayName(feedData, feedUrl ?? '');
   const operator = feedData?.systemInfo?.operator;
 
@@ -335,8 +364,14 @@ export default function ValidationState(): ReactElement {
     if (link != null) replaceErrorLink({ file: link.file, group: link.group });
   };
   // The file's schema carries the allowed values for enum errors.
+  // Systems of an aggregate feed share file names: the URL tells them apart.
   const detailsFile = files?.find(
-    (f) => f.name === details?.fileName && isInLanguage(f, selectedLanguage),
+    (f) =>
+      f.name === details?.fileName &&
+      (details?.fileUrl == null ||
+        details.fileUrl === '' ||
+        f.url === details.fileUrl) &&
+      isInLanguage(f, selectedLanguage),
   );
   const detailsSchema = detailsFile?.schema;
   const canShowDetailsOnMap =
@@ -404,7 +439,11 @@ export default function ValidationState(): ReactElement {
             {feedUrl}
           </Typography>
           {!hasValidationError && (
-            <StatusChips summary={summary} loading={showSummarySkeleton} />
+            <StatusChips
+              summary={summary}
+              systemCount={aggregate?.systems.length}
+              loading={showSummarySkeleton}
+            />
           )}
         </Box>
 
@@ -429,7 +468,7 @@ export default function ValidationState(): ReactElement {
             alignItems: 'center',
           }}
         >
-          {!hasValidationError && (
+          {!hasValidationError && !isAggregate && (
             <Button
               variant={mapOpen ? 'outlined' : 'contained'}
               startIcon={mapOpen ? <Close /> : <MapIcon />}
@@ -496,7 +535,7 @@ export default function ValidationState(): ReactElement {
         </Box>
       </SectionContainer>
 
-      <Collapse in={mapOpen} timeout={320} mountOnEnter>
+      <Collapse in={mapOpen && !isAggregate} timeout={320} mountOnEnter>
         <Box ref={mapSectionRef} sx={{ pt: 4, scrollMarginTop: 8 }} />
         {/* The map runs to the section's edges, under its heading. */}
         <SectionContainer sx={{ pb: 0, overflow: 'hidden' }}>
