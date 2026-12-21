@@ -32,7 +32,12 @@ is no flash for signed-out visitors.
   the whole site regenerate more often.
 - **A change is not instant.** Static pages serve the old copy while they regenerate, so after the hour the
   first visit to a rarely visited page can still show the previous value.
-- **Failures aren't cached.** The in-code fallback is used for that render and the next one retries.
+- **Failures aren't cached, but pages rendered from them can be.** The render that fails uses the in-code
+  fallback, and the next *server render* retries the API. A statically rendered page generated during the
+  failure keeps the in-code values until it regenerates, up to about an hour later, so visitors can keep
+  seeing them for that long after the API recovers. Dynamic pages recover on their next request.
+- **Bounded wait.** Minting the guest token and the request share a 5-second deadline, so a hanging token
+  exchange or user service delays a render by at most that before the fallback kicks in.
 - **Mock mode** (`NEXT_PUBLIC_API_MOCKING=enabled` or `LOCAL_DEV_NO_ADMIN=1`) skips the call and uses the
   in-code fallback.
 
@@ -125,9 +130,10 @@ export const defaultUserFeatureFlags: UserFeatureFlags = {
 - `UserFeatureFlagId` (`keyof UserFeatureFlags`) and `useUserFeatureFlags()` pick up the new flag automatically.
 - `toUserFeatureFlags()`, also in `UserFeatureFlags.ts`, already handles unknown keys gracefully — if the API
   returns the new flag it is merged; if not, the default is used.
-- All flags are typed as `boolean` today. `toUserFeatureFlags()` does not check the API's `value_type` before
-  assigning `flag.value` — if a future flag ever carries a non-boolean value (the schema also allows `string`
-  / `numeric` / `array` / `json`), add a `value_type === 'boolean'` guard before widening this pattern.
+- All flags are typed as `boolean` today. `toUserFeatureFlags()` only accepts a value whose JavaScript type
+  matches the flag's in-code default, so a flag configured with the wrong type in the user service (a string
+  `'false'`, say) keeps its in-code fallback rather than reading as enabled. A non-boolean flag works the same
+  way, as long as its in-code default has the right type.
 
 Note: `isNotificationsEnabled` also exists in the *other* flag system (Remote Config,
 `src/app/interface/RemoteConfig.ts`). That's real duplication, not a doc error — the two systems answer

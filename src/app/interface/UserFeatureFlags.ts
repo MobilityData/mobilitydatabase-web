@@ -42,19 +42,23 @@ export type UserFeatureFlagId = keyof UserFeatureFlags;
 /**
  * Merges a FeatureFlag[] array from the API into the typed UserFeatureFlags map.
  * Unknown flag IDs (not in defaultUserFeatureFlags) are ignored.
- * Missing flags fall back to their default value.
+ * Missing flags fall back to their default value, and so do values whose type
+ * doesn't match the flag's declared type.
  */
 export function toUserFeatureFlags(apiFlags: FeatureFlag[]): UserFeatureFlags {
   const result: UserFeatureFlags = { ...defaultUserFeatureFlags };
   for (const flag of apiFlags) {
-    if (flag.id in result) {
+    // Own keys only: `in` would also match inherited names like `toString`.
+    if (!Object.hasOwn(result, flag.id)) continue;
+    const id = flag.id as UserFeatureFlagId;
+    // The schema allows any value type, and a string 'false' would read as
+    // enabled, so a value of the wrong type keeps the in-code fallback.
+    if (typeof flag.value === typeof defaultUserFeatureFlags[id]) {
       // Writing through a union key requires widening to unknown — TypeScript
       // computes the required type as the intersection of all property types,
       // which collapses to never for mixed-type interfaces. value is unknown
       // in the schema; consumers receive the fully-typed UserFeatureFlags object.
-      (result as Record<UserFeatureFlagId, unknown>)[
-        flag.id as UserFeatureFlagId
-      ] = flag.value;
+      (result as Record<UserFeatureFlagId, unknown>)[id] = flag.value;
     }
   }
   return result;

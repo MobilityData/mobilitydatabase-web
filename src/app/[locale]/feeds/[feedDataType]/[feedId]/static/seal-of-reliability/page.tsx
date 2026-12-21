@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { fetchGuestFeedData } from '../../lib/guest-feed-data';
+import { type FeedDataResult } from '../../lib/feed-data-shared';
 import { generateSealFeedMetadata } from '../../lib/generate-feed-metadata';
 import { fetchGuestSealAnalysisData } from '../../lib/seal-analysis-data';
 import { getLatestDataset } from '../../../../../../screens/Feed/Feed.functions';
@@ -26,16 +27,47 @@ interface Props {
  */
 export const dynamic = 'force-dynamic';
 
+/**
+ * The page exists for guests only once the flag's global default is on, since
+ * this tree has no per-user flags to read, and only for GTFS Schedule feeds
+ * (see isSealAnalysisApplicable in lib/seal-analysis-data.ts).
+ */
+async function isGuestSealPageAvailable(
+  feedDataType: string,
+): Promise<boolean> {
+  if (feedDataType !== 'gtfs') {
+    return false;
+  }
+  const { isSealEnabled } = await getDefaultUserFeatureFlags();
+  return isSealEnabled;
+}
+
 export async function generateMetadata(
   { params }: Props,
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
   const { feedId, feedDataType } = await params;
 
-  const [t, feedData] = await Promise.all([
-    getTranslations(),
-    fetchGuestFeedData(feedDataType, feedId),
-  ]);
+  // Metadata is resolved before the page, so it applies the page's own 404s:
+  // otherwise a rejected lookup here shows the error page instead.
+  if (!(await isGuestSealPageAvailable(feedDataType))) {
+    notFound();
+  }
+
+  let t: Awaited<ReturnType<typeof getTranslations>>;
+  let feedData: FeedDataResult;
+  try {
+    [t, feedData] = await Promise.all([
+      getTranslations(),
+      fetchGuestFeedData(feedDataType, feedId),
+    ]);
+  } catch (e) {
+    console.error(
+      `[StaticFeedReliabilityPage] generateMetadata failed to fetch feed ${feedId}:`,
+      e,
+    );
+    notFound();
+  }
 
   return generateSealFeedMetadata({
     feed: feedData.feed,
@@ -53,21 +85,10 @@ export async function generateMetadata(
 export default async function StaticFeedReliabilityPage({
   params,
 }: Props): Promise<ReactElement> {
-  // This tree has no per-user flags to read, so the page is live for guests only
-  // once the flag's global default is on.
-  const { isSealEnabled } = await getDefaultUserFeatureFlags();
-  if (!isSealEnabled) {
-    notFound();
-  }
-
   const { feedId, feedDataType } = await params;
 
-  // Seal of Reliability only exists for GTFS Schedule feeds (see
-  // isSealAnalysisApplicable in lib/seal-analysis-data.ts).
-  if (feedDataType !== 'gtfs') {
-    throw new Error(
-      `Seal of Reliability is not available for data type ${feedDataType}`,
-    );
+  if (!(await isGuestSealPageAvailable(feedDataType))) {
+    notFound();
   }
 
   // Settled rather than all-or-nothing: the two requests fail for unrelated

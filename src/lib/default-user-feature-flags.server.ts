@@ -21,7 +21,10 @@ import { getEnvConfig } from '../app/utils/config';
 const CACHE_DURATION_SECONDS =
   process.env.NODE_ENV === 'development' ? 300 : 3600;
 
-/** Keeps a hanging user service from holding up every page render. */
+/**
+ * Keeps a hanging token exchange or user service from holding up every page
+ * render. Covers minting the token and the request together.
+ */
 const REQUEST_TIMEOUT_MS = 5000;
 
 const userServiceClient = createClient<paths>({
@@ -39,17 +42,57 @@ const userServiceClient = createClient<paths>({
  * unstable_cache, which caches resolved values but not rejections.
  */
 async function fetchDefaultFlags(): Promise<FeatureFlag[]> {
-  const accessToken = await getGuestGcipIdToken();
-  const { data, response } = await userServiceClient.GET('/v1/feature_flags', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (data === undefined) {
-    throw new Error(
-      `Failed to fetch default user feature flags: ${response.status}`,
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(
+      new Error(
+        `Timed out fetching default user feature flags after ${REQUEST_TIMEOUT_MS}ms`,
+      ),
     );
+  }, REQUEST_TIMEOUT_MS);
+  try {
+    const accessToken = await rejectOnAbort(
+      getGuestGcipIdToken(),
+      controller.signal,
+    );
+    const { data, response } = await userServiceClient.GET(
+      '/v1/feature_flags',
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
+      },
+    );
+    if (data === undefined) {
+      throw new Error(
+        `Failed to fetch default user feature flags: ${response.status}`,
+      );
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
   }
-  return data;
+}
+
+/**
+ * Stops waiting for `promise` once `signal` aborts. The work itself carries on:
+ * the token exchange is shared with every other server call, so it is left to
+ * finish and cache its token rather than cancelled.
+ */
+async function rejectOnAbort<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  return await new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      reject(
+        signal.reason instanceof Error ? signal.reason : new Error('Aborted'),
+      );
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    void promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort);
+    });
+  });
 }
 
 /**

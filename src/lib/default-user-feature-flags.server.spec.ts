@@ -94,6 +94,52 @@ describe('getDefaultUserFeatureFlags', () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
+  describe('deadline', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('falls back when minting the guest token hangs', async () => {
+      (getGuestGcipIdToken as jest.Mock).mockReturnValue(new Promise(() => {}));
+
+      const result = getDefaultUserFeatureFlags();
+      await jest.advanceTimersByTimeAsync(5000);
+
+      expect(await result).toEqual(defaultUserFeatureFlags);
+      expect(mockGet).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('aborts the request on the same deadline as the token', async () => {
+      let tokenResolved: (token: string) => void = () => {};
+      (getGuestGcipIdToken as jest.Mock).mockReturnValue(
+        new Promise((resolve) => {
+          tokenResolved = resolve;
+        }),
+      );
+      mockGet.mockImplementation(
+        async (_path: string, { signal }: { signal: AbortSignal }) =>
+          await new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+          }),
+      );
+
+      const result = getDefaultUserFeatureFlags();
+      await jest.advanceTimersByTimeAsync(4000);
+      tokenResolved('guest-token');
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(await result).toEqual(defaultUserFeatureFlags);
+      expect(mockGet).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([
     ['NEXT_PUBLIC_API_MOCKING', 'enabled'],
     ['LOCAL_DEV_NO_ADMIN', '1'],
