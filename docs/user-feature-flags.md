@@ -111,7 +111,7 @@ defaults. `isResolved` is what tells the two apart.
 
 ## Adding a new feature flag
 
-Edit `src/app/interface/UserFeatureFlags.ts` — one change updates everything:
+Edit `src/app/interface/UserFeatureFlags.ts` in three places (TypeScript errors until all three are done):
 
 ```ts
 export interface UserFeatureFlags {
@@ -125,15 +125,30 @@ export const defaultUserFeatureFlags: UserFeatureFlags = {
   isSealFilterEnabled: false,
   myNewFlag: false, // and here
 };
+
+export const userFeatureFlagValueTypes = {
+  isNotificationsEnabled: 'boolean',
+  isSealFilterEnabled: 'boolean',
+  myNewFlag: 'boolean', // and the value_type it has in the user service
+};
 ```
 
 - `UserFeatureFlagId` (`keyof UserFeatureFlags`) and `useUserFeatureFlags()` pick up the new flag automatically.
 - `toUserFeatureFlags()`, also in `UserFeatureFlags.ts`, already handles unknown keys gracefully — if the API
   returns the new flag it is merged; if not, the default is used.
-- All flags are typed as `boolean` today. `toUserFeatureFlags()` only accepts a value whose JavaScript type
-  matches the flag's in-code default, so a flag configured with the wrong type in the user service (a string
-  `'false'`, say) keeps its in-code fallback rather than reading as enabled. A non-boolean flag works the same
-  way, as long as its in-code default has the right type.
+- `toUserFeatureFlags()` applies a value only when the flag's `value_type` from the API matches
+  `userFeatureFlagValueTypes` **and** the value is valid for that type:
+
+  | `value_type` | Valid values |
+  |---|---|
+  | `boolean` | `true` / `false` |
+  | `string` | any string |
+  | `numeric` | a finite number |
+  | `array` | an array |
+  | `json` | a non-null object (not an array) |
+
+  Anything else, such as a string `'false'` on a boolean, numeric, array or json flag, or `null`, keeps the
+  in-code fallback rather than reading as enabled. All flags are `boolean` today.
 
 Note: `isNotificationsEnabled` also exists in the *other* flag system (Remote Config,
 `src/app/interface/RemoteConfig.ts`). That's real duplication, not a doc error — the two systems answer
