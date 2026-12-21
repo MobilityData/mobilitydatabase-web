@@ -45,9 +45,10 @@ const failingFiles = (files: GbfsFile[]): number =>
 const unloadedFiles = (files: GbfsFile[]): number =>
   files.filter((f) => (f.systemErrors?.length ?? 0) > 0).length;
 
-// Whether a system publishes its own gbfs.json, per credentials scope and
-// URL, so reopening a row shows its button at once.
-const ownFeedCache = new Map<string, boolean>();
+// Systems found to publish their own gbfs.json, per credentials scope and
+// URL, so reopening a row shows its button at once. A failed probe is not
+// kept: it may be a passing network error, so reopening the row retries.
+const ownFeedFound = new Set<string>();
 
 /**
  * Probes `feedUrl` while `scope` is set (null: don't probe). The request is
@@ -63,14 +64,14 @@ function useSystemHasOwnFeed(
   const [result, setResult] = useState<{ key: string; ok: boolean }>();
 
   useEffect(() => {
-    if (key == null || ownFeedCache.has(key)) return;
+    if (key == null || ownFeedFound.has(key)) return;
     const controller = new AbortController();
     fetchJson(feedUrl, controller.signal)
       .then((json) => json.data != null)
       .catch(() => (controller.signal.aborted ? undefined : false))
       .then((ok) => {
         if (ok == null) return;
-        ownFeedCache.set(key, ok);
+        if (ok) ownFeedFound.add(key);
         setResult({ key, ok });
       })
       .catch(() => undefined);
@@ -80,7 +81,8 @@ function useSystemHasOwnFeed(
   }, [key]);
 
   if (key == null) return undefined;
-  return ownFeedCache.get(key) ?? (result?.key === key ? result.ok : undefined);
+  if (ownFeedFound.has(key)) return true;
+  return result?.key === key ? result.ok : undefined;
 }
 
 /**

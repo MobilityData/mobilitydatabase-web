@@ -34,7 +34,11 @@ interface FeedAuth {
 
 interface GbfsAuthContextValue {
   entries: FeedAuth[];
-  setAuth: (feedUrl: string, details: GbfsAuthDetails) => void;
+  setAuth: (
+    feedUrl: string,
+    details: GbfsAuthDetails,
+    currentFeedUrl: string | null,
+  ) => void;
   clearAuth: () => void;
 }
 
@@ -42,10 +46,9 @@ const GbfsAuthContext = createContext<GbfsAuthContextValue | undefined>(
   undefined,
 );
 
-// The feed being moved to, and the one being left: the page left behind
-// keeps its own credentials until the new one has replaced it, and Back
-// still finds them.
-const MAX_FEEDS = 2;
+// Kept: the feed being moved to and the one being left (whenever it was
+// set), so the page left behind keeps its credentials until the new one has
+// replaced it, and Back still finds them. Older feeds are forgotten.
 
 /**
  * Credentials for the feeds being validated, each kept with the feed URL it
@@ -60,13 +63,20 @@ export function GbfsAuthProvider({
   const [entries, setEntries] = useState<FeedAuth[]>([]);
 
   const setAuth = useCallback(
-    (feedUrl: string, auth: GbfsAuthDetails): void => {
-      setEntries((prev) =>
-        [{ feedUrl, auth }, ...prev.filter((e) => e.feedUrl !== feedUrl)].slice(
-          0,
-          MAX_FEEDS,
-        ),
-      );
+    (
+      feedUrl: string,
+      auth: GbfsAuthDetails,
+      currentFeedUrl: string | null,
+    ): void => {
+      setEntries((prev) => {
+        const current =
+          currentFeedUrl !== feedUrl
+            ? prev.find((e) => e.feedUrl === currentFeedUrl)
+            : undefined;
+        return current != null
+          ? [{ feedUrl, auth }, current]
+          : [{ feedUrl, auth }];
+      });
     },
     [],
   );
@@ -102,7 +112,8 @@ export function authForFeed(
  */
 export function useGbfsAuth(): {
   auth: GbfsAuthDetails;
-  setAuth: GbfsAuthContextValue['setAuth'];
+  /** Credentials for `feedUrl`; this page's own are kept too. */
+  setAuth: (feedUrl: string, details: GbfsAuthDetails) => void;
   clearAuth: GbfsAuthContextValue['clearAuth'];
 } {
   const ctx = useContext(GbfsAuthContext);
@@ -112,7 +123,9 @@ export function useGbfsAuth(): {
   }
   return {
     auth: authForFeed(ctx.entries, feedUrl),
-    setAuth: ctx.setAuth,
+    setAuth: (target, details) => {
+      ctx.setAuth(target, details, feedUrl);
+    },
     clearAuth: ctx.clearAuth,
   };
 }

@@ -207,4 +207,29 @@ describe('withoutLanguageRepeats', () => {
     ]);
     expect(files.map((f) => f.errors?.length)).toEqual([1, 1, 0, 0]);
   });
+
+  it("keeps each system's errors when they differ by language", () => {
+    // Oslo reports the error in English and French, Paris only in French.
+    const file = (
+      language: string,
+      city: string,
+      name: string,
+      withError: boolean,
+    ): GbfsFile => ({
+      name,
+      language,
+      url: `https://x/${city}/${language}/${name}.json`,
+      errors: withError ? [enumError(0, 'a')] : [],
+    });
+    const files = withoutLanguageRepeats([
+      file('en', 'oslo', 'system_information', false),
+      file('en', 'paris', 'system_information', false),
+      file('fr', 'oslo', 'system_information', false),
+      file('fr', 'paris', 'system_information', false),
+      file('en', 'oslo', 'free_bike_status', true),
+      file('fr', 'oslo', 'free_bike_status', true),
+      file('fr', 'paris', 'free_bike_status', true),
+    ]);
+    expect(files.map((f) => f.errors?.length)).toEqual([0, 0, 0, 0, 1, 0, 1]);
+  });
 });

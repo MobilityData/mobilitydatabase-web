@@ -57,19 +57,37 @@ describe('useGbfsAuth', () => {
     expect(result.current.auth).toBeUndefined();
   });
 
-  it('keeps the last two feeds and forgets everything on clear', () => {
+  it("keeps the current page's credentials while moving on", () => {
+    // A protected aggregate (A), one of its systems (B), Back to A, then
+    // another system (C): A must still have its credentials.
+    const authA = bearer('for-a');
     const { result, rerender } = renderHook(() => useGbfsAuth(), { wrapper });
     act(() => {
-      result.current.setAuth(FEED_A, bearer('for-a'));
-      result.current.setAuth(FEED_B, bearer('for-b'));
-      result.current.setAuth(FEED_C, bearer('for-c'));
+      result.current.setAuth(FEED_A, authA);
     });
-    expect(result.current.auth).toBeUndefined();
-
+    act(() => {
+      result.current.setAuth(FEED_B, authA);
+    });
     mockFeedUrl = FEED_B;
     rerender();
-    expect(result.current.auth).toEqual(bearer('for-b'));
+    mockFeedUrl = FEED_A;
+    rerender();
+    act(() => {
+      result.current.setAuth(FEED_C, authA);
+    });
+    expect(result.current.auth).toBe(authA);
 
+    // Only the page left behind is kept: B is forgotten.
+    mockFeedUrl = FEED_B;
+    rerender();
+    expect(result.current.auth).toBeUndefined();
+  });
+
+  it('forgets everything on clear', () => {
+    const { result } = renderHook(() => useGbfsAuth(), { wrapper });
+    act(() => {
+      result.current.setAuth(FEED_A, bearer('for-a'));
+    });
     act(() => {
       result.current.clearAuth();
     });
