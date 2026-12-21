@@ -18,8 +18,10 @@ import {
   type Theme,
 } from '@mui/material';
 import { useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
 import { AuthTypeEnum, useGbfsAuth } from '../../context/GbfsAuthProvider';
+import { clear } from '../../store/gbfs-validator-reducer';
 
 // GBFS brand cyan. Text on top of it stays black.
 export const GBFS_CYAN = '#43e0ff';
@@ -102,6 +104,7 @@ export function GbfsValidateForm({
   onNavigate,
 }: GbfsValidateFormProps): React.ReactElement {
   const router = useRouter();
+  const dispatch = useDispatch();
   const { setAuth } = useGbfsAuth();
   const [url, setUrl] = useState('');
   const [requiresAuth, setRequiresAuth] = useState(false);
@@ -127,6 +130,9 @@ export function GbfsValidateForm({
 
   const submit = (): void => {
     if (isSubmitDisabled) return;
+    // Drop the report on screen first: nothing of the previous feed may run
+    // with the credentials set below for this one.
+    dispatch(clear());
     if (!requiresAuth) setAuth(undefined);
     else if (authType === AuthTypeEnum.BASIC)
       setAuth({ authType, username, password });

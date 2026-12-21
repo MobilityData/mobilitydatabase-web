@@ -17,9 +17,13 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { type ReactElement, type ReactNode, useEffect, useRef } from 'react';
+import { useSelector } from 'react-redux';
 import useSWR from 'swr';
 import { Link } from '../../../i18n/navigation';
+import { useGbfsAuth } from '../../context/GbfsAuthProvider';
+import { selectGbfsValidationParams } from '../../store/gbfs-validator-selectors';
 import {
   SHARED_FILES_ID,
   type AggregateFeed,
@@ -34,21 +38,52 @@ const failingFiles = (files: GbfsFile[]): number =>
 const unloadedFiles = (files: GbfsFile[]): number =>
   files.filter((f) => (f.systemErrors?.length ?? 0) > 0).length;
 
-/** Opens the system's own report, when it publishes its own gbfs.json. */
+/**
+ * Opens the system's own report, when it publishes its own gbfs.json.
+ *
+ * The probe for that gbfs.json goes through the proxy with the current
+ * credentials, so it runs only while they and the page's feed are the ones
+ * the report was validated with. Otherwise credentials entered for another
+ * feed, set just before the page moves to it, would be sent to this one.
+ */
 function SystemReportButton({
   feedUrl,
 }: {
   feedUrl: string;
 }): ReactElement | null {
   const t = useTranslations('gbfsValidator.aggregate');
+  const { auth } = useGbfsAuth();
+  const reportParams = useSelector(selectGbfsValidationParams);
+  const pageFeedUrl = useSearchParams().get('AutoDiscoveryUrl');
   const scope = useGbfsCacheScope();
   const fetchJson = useGbfsFetchJson();
+  const isReportsFeed =
+    reportParams != null &&
+    reportParams.feedUrl === pageFeedUrl &&
+    reportParams.auth === auth;
+
+  // The probe in flight, cancelled when the key changes or the row closes.
+  const controllerRef = useRef<AbortController | null>(null);
+  const probeKey = isReportsFeed ? `${scope}|${feedUrl}` : null;
+  useEffect(
+    () => () => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    },
+    [probeKey],
+  );
+
   const { data } = useSWR(
-    ['gbfs-system-feed', scope, feedUrl],
-    async () => await fetchJson(feedUrl, new AbortController().signal),
+    probeKey != null ? ['gbfs-system-feed', scope, feedUrl] : null,
+    async () => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      return await fetchJson(feedUrl, controller.signal);
+    },
     { revalidateOnFocus: false, errorRetryCount: 1 },
   );
-  if (data?.data == null) return null;
+  if (!isReportsFeed || data?.data == null) return null;
   return (
     <Button
       component={Link}
