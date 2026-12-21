@@ -61,3 +61,93 @@ describe('POST /api/gbfs-proxy session check', () => {
     }
   });
 });
+
+describe('POST /api/gbfs-proxy custom headers', () => {
+  const originalEnv = process.env;
+  const guard = jest.requireMock('../../../lib/outbound-url-guard') as {
+    publicFetch: jest.Mock;
+    readJsonWithLimit: jest.Mock;
+  };
+
+  const upstream = (
+    status = 200,
+    location: string | null = null,
+  ): Record<string, unknown> => ({
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: '',
+    headers: { get: (name: string) => (name === 'location' ? location : null) },
+    body: { cancel: jest.fn() },
+  });
+
+  const post = async (auth: unknown): Promise<Response> => {
+    const token = signSessionToken('uid-1', undefined, { isGuest: true });
+    return await POST(
+      request(token, { url: 'https://feed.example/gbfs.json', auth }),
+    );
+  };
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      NEXT_SESSION_JWT_SECRET: 'test-secret-that-is-at-least-32-chars',
+    };
+    guard.publicFetch.mockReset();
+    guard.readJsonWithLimit.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  it('sends the headers with the feed request, replacing defaults', async () => {
+    guard.publicFetch.mockResolvedValue(upstream());
+    const response = await post({
+      type: 'headers',
+      headers: [
+        { key: 'X-API-Key', value: 'secret' },
+        { key: 'accept', value: 'application/vnd.custom+json' },
+        { key: '', value: 'ignored' },
+      ],
+    });
+    expect(response.status).toBe(200);
+    const init = guard.publicFetch.mock.calls[0][1] as {
+      headers: Record<string, string>;
+    };
+    expect(init.headers).toEqual({
+      'User-Agent': 'MobilityDatabase-GBFSVisualizer/1.0',
+      'X-API-Key': 'secret',
+      accept: 'application/vnd.custom+json',
+    });
+  });
+
+  it('does not forward the headers on a cross-origin redirect', async () => {
+    guard.publicFetch
+      .mockResolvedValueOnce(upstream(302, 'https://other.example/gbfs.json'))
+      .mockResolvedValueOnce(upstream());
+    const response = await post({
+      type: 'headers',
+      headers: [{ key: 'X-API-Key', value: 'secret' }],
+    });
+    expect(response.status).toBe(200);
+    const second = guard.publicFetch.mock.calls[1][1] as {
+      headers: Record<string, string>;
+    };
+    expect(second.headers['X-API-Key']).toBeUndefined();
+  });
+
+  it.each([
+    ['a restricted header', [{ key: 'Host', value: 'internal' }]],
+    ['an invalid header name', [{ key: 'X-Key: secret', value: '' }]],
+    ['a value with a line break', [{ key: 'X-Key', value: 'a\r\nB: c' }]],
+    ['no header with a key', [{ key: '', value: 'x' }]],
+    ['headers that are not a list', 'X-Key: secret'],
+    ['a row without a string value', [{ key: 'X-Key', value: 1 }]],
+  ])('refuses %s without fetching', async (_, headers) => {
+    const response = await post({ type: 'headers', headers });
+    expect(response.status).toBe(400);
+    expect(guard.publicFetch).not.toHaveBeenCalled();
+    const { error } = (await response.json()) as { error: string };
+    expect(error).not.toContain('secret');
+  });
+});

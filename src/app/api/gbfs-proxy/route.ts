@@ -9,6 +9,12 @@ import {
   readJsonWithLimit,
   ResponseTooLargeError,
 } from '../../../lib/outbound-url-guard';
+import {
+  getCustomHeaderError,
+  mergeHeaders,
+  toRequestHeaders,
+  type CustomHeader,
+} from '../../utils/custom-headers';
 import { verifySessionToken } from '../../utils/session-jwt';
 
 // Generous: the largest real feeds (a big city's vehicle_status) are tens of
@@ -19,7 +25,8 @@ const MAX_TOKEN_BYTES = 1024 * 1024;
 /**
  * GBFS Proxy API Route
  * Fetches GBFS feed data server-side to avoid CORS issues.
- * Supports auth pass-through (Basic, Bearer, OAuth 2.0 Client Credentials).
+ * Supports auth pass-through (Basic, Bearer, OAuth 2.0 Client Credentials,
+ * custom headers such as an API key).
  *
  * Only for visitors of the site: a request needs a valid md_session cookie.
  * Guests get one too (AuthSessionProvider signs visitors in anonymously), so
@@ -183,9 +190,46 @@ async function buildProxyAuthHeaders(
 
       return { Authorization: `Bearer ${tokenData.access_token}` };
     }
+    case 'headers':
+      return buildCustomHeaders(auth.headers);
     default:
       return {};
   }
+}
+
+/**
+ * Custom headers (e.g. an API key), checked by the same rules as the GBFS
+ * validator. Errors never echo a header name or value: a secret pasted into
+ * the wrong field would come back in the response.
+ */
+function buildCustomHeaders(headers: unknown): Record<string, string> {
+  if (
+    !Array.isArray(headers) ||
+    !headers.every(
+      (h): h is CustomHeader =>
+        h != null &&
+        typeof h === 'object' &&
+        typeof (h as CustomHeader).key === 'string' &&
+        typeof (h as CustomHeader).value === 'string',
+    )
+  ) {
+    throw new Error('Custom headers must be a list of { key, value }');
+  }
+  const toSend = toRequestHeaders(headers);
+  if (toSend.length === 0) {
+    throw new Error('Custom headers authentication needs at least one header');
+  }
+  const result: Record<string, string> = {};
+  for (const header of toSend) {
+    const error = getCustomHeaderError(header);
+    if (error === 'invalidName') throw new Error('Invalid header name');
+    if (error === 'restrictedName') throw new Error('Header not allowed');
+    if (error === 'invalidValue') {
+      throw new Error('Header value must not contain line breaks');
+    }
+    result[header.key] = header.value;
+  }
+  return result;
 }
 
 // ─── Security Helpers ────────────────────────────────────────────────────────
@@ -214,11 +258,13 @@ async function fetchFollowingSafely(
     if (hop > 0) assertPublicHttpUrl(current.href);
     const response = await publicFetch(current, {
       method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'MobilityDatabase-GBFSVisualizer/1.0',
-        ...(current.origin === origin ? authHeaders : {}),
-      },
+      headers: mergeHeaders(
+        {
+          Accept: 'application/json',
+          'User-Agent': 'MobilityDatabase-GBFSVisualizer/1.0',
+        },
+        current.origin === origin ? authHeaders : {},
+      ),
       redirect: 'manual',
       signal,
     });

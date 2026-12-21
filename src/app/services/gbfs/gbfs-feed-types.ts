@@ -181,12 +181,14 @@ export interface GbfsFeedUrls {
 export interface GbfsProxyRequest {
   url: string;
   auth?: {
-    type: 'basic' | 'bearer' | 'oauth';
+    type: 'basic' | 'bearer' | 'oauth' | 'headers';
     username?: string;
     password?: string;
     token?: string;
     clientId?: string;
     clientSecret?: string;
     tokenUrl?: string;
+    /** For type 'headers': sent as-is, same-origin only. */
+    headers?: Array<{ key: string; value: string }>;
   };
 }

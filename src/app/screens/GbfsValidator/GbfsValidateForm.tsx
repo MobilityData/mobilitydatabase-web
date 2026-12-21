@@ -1,5 +1,7 @@
 'use client';
 
+import AddIcon from '@mui/icons-material/Add';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   Box,
@@ -7,6 +9,7 @@ import {
   Checkbox,
   Chip,
   FormControlLabel,
+  IconButton,
   InputAdornment,
   Link,
   TextField,
@@ -17,9 +20,16 @@ import {
   type SxProps,
   type Theme,
 } from '@mui/material';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
 import { AuthTypeEnum, useGbfsAuth } from '../../context/GbfsAuthProvider';
+import {
+  areCustomHeadersValid,
+  getCustomHeaderError,
+  toRequestHeaders,
+  type CustomHeader,
+  type CustomHeaderError,
+} from '../../utils/custom-headers';
 
 // GBFS brand cyan. Text on top of it stays black.
 export const GBFS_CYAN = '#43e0ff';
@@ -86,7 +96,18 @@ const AUTH_OPTIONS: Array<{ value: AuthTypeEnum; label: string }> = [
   { value: AuthTypeEnum.BASIC, label: 'Basic Auth' },
   { value: AuthTypeEnum.BEARER, label: 'Bearer Token' },
   { value: AuthTypeEnum.OAUTH, label: 'Oauth Client Credentials Grant' },
+  { value: AuthTypeEnum.CUSTOM_HEADERS, label: 'Custom Headers' },
 ];
+
+const HEADER_ERROR_TEXT: Record<CustomHeaderError, string> = {
+  invalidName: 'Not a valid header name',
+  restrictedName: 'This header cannot be set',
+  invalidValue: 'Value cannot contain line breaks',
+};
+
+interface HeaderRow extends CustomHeader {
+  id: number;
+}
 
 interface GbfsValidateFormProps {
   /** Called when the form sends the user to a feed (submit or sample). */
@@ -112,6 +133,19 @@ export function GbfsValidateForm({
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [tokenUrl, setTokenUrl] = useState('');
+  const nextHeaderId = useRef(1);
+  const emptyHeaderRow = (): HeaderRow => ({
+    id: nextHeaderId.current++,
+    key: '',
+    value: '',
+  });
+  const [headers, setHeaders] = useState<HeaderRow[]>(() => [emptyHeaderRow()]);
+
+  const updateHeader = (id: number, change: Partial<CustomHeader>): void => {
+    setHeaders((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, ...change } : row)),
+    );
+  };
 
   const setAuthType = (v: AuthTypeEnum | ''): void => {
     setAuthTypeRaw(v);
@@ -121,9 +155,15 @@ export function GbfsValidateForm({
     setClientId('');
     setClientSecret('');
     setTokenUrl('');
+    setHeaders([emptyHeaderRow()]);
   };
 
-  const isSubmitDisabled = url === '' || (requiresAuth && authType === '');
+  const isSubmitDisabled =
+    url === '' ||
+    (requiresAuth && authType === '') ||
+    (requiresAuth &&
+      authType === AuthTypeEnum.CUSTOM_HEADERS &&
+      !areCustomHeadersValid(headers));
 
   const submit = (): void => {
     if (isSubmitDisabled) return;
@@ -133,6 +173,8 @@ export function GbfsValidateForm({
     else if (authType === AuthTypeEnum.BEARER) setAuth({ authType, token });
     else if (authType === AuthTypeEnum.OAUTH)
       setAuth({ authType, clientId, clientSecret, tokenUrl });
+    else if (authType === AuthTypeEnum.CUSTOM_HEADERS)
+      setAuth({ authType, headers: toRequestHeaders(headers) });
     router.push(`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(url)}`);
     onNavigate?.();
   };
@@ -359,6 +401,106 @@ export function GbfsValidateForm({
                 }}
                 fullWidth
               />
+            </Box>
+          )}
+          {authType === AuthTypeEnum.CUSTOM_HEADERS && (
+            <Box
+              key={authType}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                ...riseSx(0, 200),
+              }}
+            >
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                Headers such as an API key, sent with every request to the
+                feed&apos;s own domain.
+              </Typography>
+              {headers.map((row, index) => {
+                const error = getCustomHeaderError(row);
+                const keyError =
+                  error === 'invalidName' || error === 'restrictedName'
+                    ? HEADER_ERROR_TEXT[error]
+                    : undefined;
+                const valueError =
+                  error === 'invalidValue'
+                    ? HEADER_ERROR_TEXT[error]
+                    : undefined;
+                return (
+                  <Box
+                    key={row.id}
+                    sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}
+                  >
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        gap: 2,
+                        flex: 1,
+                        flexDirection: { xs: 'column', md: 'row' },
+                      }}
+                    >
+                      <TextField
+                        size='small'
+                        label='Header Name'
+                        placeholder='eg: X-API-Key'
+                        value={row.key}
+                        onChange={(e) => {
+                          updateHeader(row.id, { key: e.target.value });
+                        }}
+                        error={keyError != null}
+                        helperText={keyError}
+                        fullWidth
+                        slotProps={{
+                          htmlInput: {
+                            'aria-label': `Header ${index + 1} name`,
+                          },
+                        }}
+                      />
+                      <TextField
+                        size='small'
+                        label='Header Value'
+                        placeholder='Enter Header Value'
+                        value={row.value}
+                        onChange={(e) => {
+                          updateHeader(row.id, { value: e.target.value });
+                        }}
+                        error={valueError != null}
+                        helperText={valueError}
+                        fullWidth
+                        slotProps={{
+                          htmlInput: {
+                            'aria-label': `Header ${index + 1} value`,
+                          },
+                        }}
+                      />
+                    </Box>
+                    <IconButton
+                      aria-label={`Remove header ${index + 1}`}
+                      disabled={headers.length === 1}
+                      onClick={() => {
+                        setHeaders((rows) =>
+                          rows.filter((r) => r.id !== row.id),
+                        );
+                      }}
+                      sx={{ mt: 0.25 }}
+                    >
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  </Box>
+                );
+              })}
+              <Box>
+                <Button
+                  variant='text'
+                  startIcon={<AddIcon />}
+                  onClick={() => {
+                    setHeaders((rows) => [...rows, emptyHeaderRow()]);
+                  }}
+                >
+                  Add Header
+                </Button>
+              </Box>
             </Box>
           )}
         </Box>

@@ -82,6 +82,9 @@ export function useGbfsFetchJson(): (
         tokenUrl: auth.tokenUrl,
       };
     }
+    if (auth.authType === AuthTypeEnum.CUSTOM_HEADERS && 'headers' in auth) {
+      return { type: 'headers', headers: auth.headers };
+    }
     return undefined;
   }, [auth]);
 
