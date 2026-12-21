@@ -15,12 +15,19 @@ import {
   Button,
   Chip,
   Typography,
+  type ButtonProps,
 } from '@mui/material';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { type ReactElement, type ReactNode, useEffect, useRef } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useSelector } from 'react-redux';
-import useSWR from 'swr';
 import { Link } from '../../../i18n/navigation';
 import { useGbfsAuth } from '../../context/GbfsAuthProvider';
 import { selectGbfsValidationParams } from '../../store/gbfs-validator-selectors';
@@ -37,6 +44,44 @@ const failingFiles = (files: GbfsFile[]): number =>
 
 const unloadedFiles = (files: GbfsFile[]): number =>
   files.filter((f) => (f.systemErrors?.length ?? 0) > 0).length;
+
+// Whether a system publishes its own gbfs.json, per credentials scope and
+// URL, so reopening a row shows its button at once.
+const ownFeedCache = new Map<string, boolean>();
+
+/**
+ * Probes `feedUrl` while `scope` is set (null: don't probe). The request is
+ * aborted when the row closes or the scope changes. Aborted requests leave no
+ * result, so React's development double run simply probes again.
+ */
+function useSystemHasOwnFeed(
+  feedUrl: string,
+  scope: string | null,
+  fetchJson: ReturnType<typeof useGbfsFetchJson>,
+): boolean | undefined {
+  const key = scope != null ? `${scope}|${feedUrl}` : null;
+  const [result, setResult] = useState<{ key: string; ok: boolean }>();
+
+  useEffect(() => {
+    if (key == null || ownFeedCache.has(key)) return;
+    const controller = new AbortController();
+    fetchJson(feedUrl, controller.signal)
+      .then((json) => json.data != null)
+      .catch(() => (controller.signal.aborted ? undefined : false))
+      .then((ok) => {
+        if (ok == null) return;
+        ownFeedCache.set(key, ok);
+        setResult({ key, ok });
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+    };
+  }, [key]);
+
+  if (key == null) return undefined;
+  return ownFeedCache.get(key) ?? (result?.key === key ? result.ok : undefined);
+}
 
 /**
  * Opens the system's own report, when it publishes its own gbfs.json.
@@ -62,42 +107,59 @@ function SystemReportButton({
     reportParams.feedUrl === pageFeedUrl &&
     reportParams.auth === auth;
 
-  // The probe in flight, cancelled when the key changes or the row closes.
-  const controllerRef = useRef<AbortController | null>(null);
-  const probeKey = isReportsFeed ? `${scope}|${feedUrl}` : null;
-  useEffect(
-    () => () => {
-      controllerRef.current?.abort();
-      controllerRef.current = null;
-    },
-    [probeKey],
+  const hasOwnFeed = useSystemHasOwnFeed(
+    feedUrl,
+    isReportsFeed ? scope : null,
+    fetchJson,
   );
-
-  const { data } = useSWR(
-    probeKey != null ? ['gbfs-system-feed', scope, feedUrl] : null,
-    async () => {
-      controllerRef.current?.abort();
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      return await fetchJson(feedUrl, controller.signal);
-    },
-    { revalidateOnFocus: false, errorRetryCount: 1 },
-  );
-  if (!isReportsFeed || data?.data == null) return null;
-  return (
-    <Button
-      component={Link}
-      href={`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(feedUrl)}`}
-      onClick={() => {
-        // The system is part of this feed: it gets the same credentials.
-        setAuth(feedUrl, auth);
-      }}
-      variant='contained'
-      startIcon={<FactCheckOutlined />}
-      sx={{ alignSelf: 'flex-start' }}
-    >
+  const button = (props: ButtonProps): ReactElement => (
+    <Button variant='contained' startIcon={<FactCheckOutlined />} {...props}>
       {t('validateSystem')}
     </Button>
+  );
+
+  // The slot keeps the button's height in every state, so the files below
+  // never move when the probe answers.
+  if (!isReportsFeed || hasOwnFeed == null) {
+    return (
+      <Box sx={{ mb: 2 }}>
+        {button({ loading: true, loadingPosition: 'start' })}
+      </Box>
+    );
+  }
+  if (!hasOwnFeed) {
+    return (
+      <Box
+        sx={{
+          mb: 2,
+          display: 'grid',
+          alignItems: 'center',
+          justifyItems: 'start',
+          '& > *': { gridArea: '1 / 1' },
+        }}
+      >
+        {button({
+          'aria-hidden': true,
+          tabIndex: -1,
+          sx: { visibility: 'hidden' },
+        })}
+        <Typography variant='body2' color='text.secondary'>
+          {t('noSystemFeed')}
+        </Typography>
+      </Box>
+    );
+  }
+  return (
+    <Box sx={{ mb: 2 }}>
+      {button({
+        component: Link,
+        href: `/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(feedUrl)}`,
+        onClick: () => {
+          // The system is part of this feed: it gets the same credentials.
+          setAuth(feedUrl, auth);
+        },
+      } as ButtonProps)}
+    </Box>
   );
 }
 
@@ -105,6 +167,21 @@ function StatusIcon({ files }: { files: GbfsFile[] }): ReactElement {
   if (failingFiles(files) > 0) return <ErrorOutline color='error' />;
   if (unloadedFiles(files) > 0) return <WarningAmberOutlined color='warning' />;
   return <CheckCircleOutline color='success' />;
+}
+
+/**
+ * The accordion's transition slot: the row's files, rendered only while it
+ * is open. MUI's Collapse removes a closed row's files one tick after the
+ * next row opens, which made the page jump for a frame.
+ */
+function RowContent({
+  in: open,
+  children,
+}: {
+  in?: boolean;
+  children?: ReactNode;
+}): ReactElement | null {
+  return open === true ? <>{children}</> : null;
 }
 
 function SystemRow({
@@ -119,24 +196,27 @@ function SystemRow({
   label: string;
   files: GbfsFile[];
   open: boolean;
-  onToggle: (open: boolean) => void;
+  onToggle: (open: boolean, row: HTMLElement | null) => void;
   children: ReactNode;
 }): ReactElement {
   const t = useTranslations('gbfsValidator.aggregate');
+  const rowRef = useRef<HTMLDivElement>(null);
   const failing = failingFiles(files);
   const unloaded = unloadedFiles(files);
   return (
     <Accordion
+      ref={rowRef}
       data-testid={`gbfs-system-${id}`}
       expanded={open}
       onChange={(_, expanded) => {
-        onToggle(expanded);
+        onToggle(expanded, rowRef.current);
       }}
       disableGutters
       elevation={0}
       // Only the open row has its files rendered: an aggregate feed can list
-      // hundreds. No transition, as the files move from row to row at once.
-      slotProps={{ transition: { unmountOnExit: true, timeout: 0 } }}
+      // hundreds. They come and go without a transition, in the same render
+      // as the row being switched to.
+      slots={{ transition: RowContent }}
     >
       <AccordionSummary expandIcon={<ExpandMore />}>
         <Box
@@ -182,9 +262,10 @@ function SystemRow({
           </Typography>
         </Box>
       </AccordionSummary>
-      <AccordionDetails
-        sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-      >
+      {/* The cards space themselves as in a single feed's report (their own
+          bottom margin, none on the last one). They are indented so their
+          icons line up with the system's name: they belong to this row. */}
+      <AccordionDetails sx={{ pl: 4, pr: 0, pt: 1, pb: 2 }}>
         {children}
       </AccordionDetails>
     </Accordion>
@@ -216,9 +297,27 @@ export function SystemList({
   const systems = [...aggregate.systems].sort(
     (a, b) => hasErrors(a) - hasErrors(b),
   );
+  // Opening a row closes the open one. When that one is above, its files
+  // vanish and the clicked row would jump up, leaving the view in the middle
+  // of its files: keep the clicked row where it was clicked instead. Rows
+  // swap in one render (see RowContent), and this runs before the browser
+  // paints it, so nothing is ever drawn in between.
+  const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const pinned = anchor.current;
+    anchor.current = null;
+    if (pinned == null) return;
+    const moved = pinned.row.getBoundingClientRect().top - pinned.top;
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' });
+  }, [selectedId]);
+
   const toggle =
     (id: string) =>
-    (open: boolean): void => {
+    (open: boolean, row: HTMLElement | null): void => {
+      anchor.current =
+        open && row != null
+          ? { row, top: row.getBoundingClientRect().top }
+          : null;
       onSelect(open ? id : null);
     };
 
