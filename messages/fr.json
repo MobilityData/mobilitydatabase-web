@@ -809,7 +809,9 @@
       "loadError": "Échec du chargement du jeu de données.",
       "notFound": "Ce jeu de données n'existe pas ou a expiré.",
       "failed": "Le jeu de données n'a pas pu être converti.",
-      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau."
+      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau.",
+      "otherDatasetTiles": "La carte est dessinée à partir du jeu de données {datasetId}, la dernière carte générée pour ce flux, et peut différer de ce jeu de données. Les listes et tableaux utilisent les fichiers de ce jeu de données.",
+      "openTilesDataset": "Ouvrir ce jeu de données"
     }
   },
   "contactUs": {

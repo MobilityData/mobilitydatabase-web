@@ -809,7 +809,9 @@
       "loadError": "Failed to load the dataset.",
       "notFound": "This dataset does not exist or has expired.",
       "failed": "The dataset could not be converted.",
-      "uploadMissing": "The upload never finished. Delete this dataset and upload the file again."
+      "uploadMissing": "The upload never finished. Delete this dataset and upload the file again.",
+      "otherDatasetTiles": "The map is drawn from dataset {datasetId}, the feed's latest map build, and can differ from this dataset. Lists and tables use this dataset's own files.",
+      "openTilesDataset": "Open that dataset"
     }
   },
   "contactUs": {

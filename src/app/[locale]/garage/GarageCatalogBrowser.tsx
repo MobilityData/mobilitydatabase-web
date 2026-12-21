@@ -3,10 +3,11 @@
 import * as React from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { type NetworkTiles } from 'gtfs-garage-web';
 import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { Link as LocaleLink } from '../../../i18n/navigation';
+import { WarningContentBox } from '../../components/WarningContentBox';
+import { type GarageTiles } from './lib/catalogPmtiles';
 
 const GarageDatasetViewer = dynamic(
   async () => await import('./components/GarageDatasetViewer'),
@@ -20,14 +21,14 @@ export default function GarageCatalogBrowser({
   feedId,
   datasetId,
   provider,
-  pmtiles,
+  tiles,
 }: {
   feedId: string;
   datasetId: string;
   /** The feed's main provider, as the feed page titles it. */
   provider?: string;
-  /** The catalog PMTiles built for this dataset, if any. */
-  pmtiles?: NetworkTiles;
+  /** The catalog tiles the map is drawn from, if the feed has any. */
+  tiles?: GarageTiles;
 }): React.ReactElement {
   const t = useTranslations('garage');
   const title =
@@ -54,11 +55,23 @@ export default function GarageCatalogBrowser({
       >
         {title}
       </Typography>
+      {tiles != undefined && tiles.tilesDatasetId !== datasetId && (
+        <WarningContentBox>
+          {t('viewer.otherDatasetTiles', { datasetId: tiles.tilesDatasetId })}{' '}
+          <LocaleLink
+            href={`/garage/feeds/${encodeURIComponent(
+              feedId,
+            )}/${encodeURIComponent(tiles.tilesDatasetId)}`}
+          >
+            {t('viewer.openTilesDataset')}
+          </LocaleLink>
+        </WarningContentBox>
+      )}
       <GarageDatasetViewer
         kind='catalog'
         datasetId={datasetId}
         description={title}
-        pmtiles={pmtiles}
+        pmtiles={tiles?.pmtiles}
       />
     </Box>
   );

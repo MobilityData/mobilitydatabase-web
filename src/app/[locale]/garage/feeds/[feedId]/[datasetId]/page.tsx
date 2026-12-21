@@ -3,7 +3,7 @@ import { formatProvidersSorted } from '../../../../../screens/Feed/Feed.function
 import { type AllFeedType } from '../../../../../services/feeds/utils';
 import { fetchGuestFeedData } from '../../../../feeds/[feedDataType]/[feedId]/lib/guest-feed-data';
 import GarageCatalogBrowser from '../../../GarageCatalogBrowser';
-import { catalogFeedPmtiles } from '../../../lib/catalogPmtiles';
+import { catalogFeedTiles } from '../../../lib/catalogPmtiles';
 
 interface PageProps {
   params: Promise<{ feedId: string; datasetId: string }>;
@@ -32,7 +32,7 @@ export default async function GarageCatalogBrowsePage({
       feedId={feedId}
       datasetId={datasetId}
       provider={provider}
-      pmtiles={catalogFeedPmtiles(feedId, datasetId, feed)}
+      tiles={catalogFeedTiles(feedId, datasetId, feed)}
     />
   );
 }

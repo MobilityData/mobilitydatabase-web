@@ -36,7 +36,8 @@ interface GarageDatasetViewerProps {
   /** Named in the viewer's waiting line. */
   description: string;
   /**
-   * The catalog PMTiles to draw the map from, built for this very dataset.
+   * The catalog PMTiles to draw the map from: the feed's visualization
+   * dataset's, which may be another dataset of the feed.
    * Omitted, the map is drawn from the dataset's own data.
    */
   pmtiles?: NetworkTiles;
