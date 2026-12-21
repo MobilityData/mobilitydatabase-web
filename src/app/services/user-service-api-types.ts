@@ -74,6 +74,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/feature_flags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the default value of every active feature flag
+     * @description Returns every active feature flag with its global default value. User overrides are
+     *     not applied, so the response is the same for every caller, including guests and calls
+     *     without an end-user identity. Disabled flags are not included. Use `GET /v1/user` for
+     *     the values resolved for a signed-in user.
+     */
+    get: operations['getDefaultUserFeatureFlags'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/user/subscriptions': {
     parameters: {
       query?: never;
@@ -430,7 +453,7 @@ export interface components {
        * @enum {string}
        */
       value_type: 'boolean' | 'string' | 'numeric' | 'array' | 'json';
-      /** @description Resolved flag value — the user's override if set, otherwise the global default. */
+      /** @description Flag value. On user profiles, the user's override if set, otherwise the global default. On `GET /v1/feature_flags`, always the global default. */
       value: unknown;
     };
   };
@@ -599,6 +622,33 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['NotificationType'][];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getDefaultUserFeatureFlags: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active feature flags with their default values, ordered by id. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FeatureFlag'][];
         };
       };
       /** @description Unauthorized. */

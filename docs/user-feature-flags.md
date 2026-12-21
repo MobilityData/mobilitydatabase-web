@@ -1,14 +1,47 @@
 # User Feature Flags
 
-User feature flags are per-user configuration values resolved from the backend (`GET /v1/user`) and consumed
-on the client only, via a plain reusable [SWR](https://swr.vercel.app/) hook.
+User feature flags are configuration values owned by the user service. Every flag has a **global default**
+(`GET /v1/feature_flags`), which a user can have overridden (`GET /v1/user`). Components read them through one
+hook, `useUserFeatureFlags()`.
+
+Values are layered, later ones winning:
+
+1. **In-code fallback**: `defaultUserFeatureFlags`, every flag off. Used for flags the API omits (disabled
+   flags are omitted) and when the API can't be reached.
+2. **Global defaults**: fetched on the server in the root layout, the same for everyone. This is all a
+   signed-out visitor ever gets, so turning a default on releases a feature to everybody.
+3. **The signed-in user's flags**: fetched on the client via [SWR](https://swr.vercel.app/). These already
+   include the global defaults for anything not overridden, so they replace layer 2 rather than merging with it.
 
 This is the "User feature flags" row in the CLAUDE.md two-feature-flag-systems table — global flags are a
 different mechanism (Firebase Remote Config, see `src/lib/remote-config.server.ts`).
 
 ---
 
-## Architecture overview
+## Global defaults (server)
+
+`getDefaultUserFeatureFlags()` in `src/lib/default-user-feature-flags.server.ts` calls `GET /v1/feature_flags`
+with the shared guest token. `[locale]/layout.tsx` passes the result to `<Providers>`, and
+`DefaultUserFeatureFlagsProvider` hands it to the hook, so the values are in the server-rendered HTML and there
+is no flash for signed-out visitors.
+
+- **Safe on static routes.** It never reads `cookies()` or `headers()`, and the response is identical for every
+  caller, so it can be baked into a shared page. Don't replace the guest token with `getSSRAccessToken()`.
+- **Cached for 1 hour** (5 minutes in dev), tag `default-user-feature-flags`, the same as Remote Config. The
+  layout's shortest cache duration caps the ISR lifetime of every static page, so shortening this one makes
+  the whole site regenerate more often.
+- **A change is not instant.** Static pages serve the old copy while they regenerate, so after the hour the
+  first visit to a rarely visited page can still show the previous value.
+- **Failures aren't cached.** The in-code fallback is used for that render and the next one retries.
+- **Mock mode** (`NEXT_PUBLIC_API_MOCKING=enabled` or `LOCAL_DEV_NO_ADMIN=1`) skips the call and uses the
+  in-code fallback.
+
+Server Components can call `getDefaultUserFeatureFlags()` directly. The guest Seal of Reliability page does, to
+return a 404 until `isSealEnabled` is on by default. It never reflects a signed-in user's overrides.
+
+---
+
+## Per-user flags (client)
 
 ```
 ┌───────────────────────────────────────────────────────────────────┐
@@ -63,8 +96,11 @@ Revalidation, once the initial value is in place:
   user lands on a different key and resolves independently; there is nothing to invalidate.
 
 On logout, `isAuthenticated` becomes `false`, the cache key becomes `null` (no fetch), and the hook falls
-back to `defaultUserFeatureFlags` with `isResolved: true` immediately — signed-out is a resolved answer, not
+back to the global defaults with `isResolved: true` immediately — signed-out is a resolved answer, not
 a pending one.
+
+While a signed-in user's flags are in flight, or if that request fails, the hook also returns the global
+defaults. `isResolved` is what tells the two apart.
 
 ---
 
@@ -100,7 +136,7 @@ UI consumer (`ClientSubscribeControls.tsx`) reads from both.
 
 ---
 
-## Usage — client side only
+## Usage
 
 ```tsx
 'use client';
@@ -117,7 +153,7 @@ export function MyComponent() {
 }
 ```
 
-There is **no server-side equivalent**. `fetchUserFeatureFlags()` (`user-feature-flag-service.ts`) resolves
+There is **no server-side equivalent for a user's own flags**. `fetchUserFeatureFlags()` (`user-feature-flag-service.ts`) resolves
 the caller's Firebase ID token client-side (`getUserAccessToken()` → `currentUser.getIdTokenResult()`), and
 per this app's auth model the client's Firebase token is never forwarded to the server — a Server Component
 has no way to make the equivalent call. If you need this data during SSR, it isn't available; design the UI
@@ -125,7 +161,7 @@ to tolerate the client-side resolution delay (see `isResolved` above) rather tha
 
 ---
 
-## Why there is no cookie, no context, and no server read
+## Why per-user flags have no cookie, no context, and no server read
 
 This system used to work differently: a Server Action (`getServerFlags()`) read an HMAC-signed `md_features`
 cookie for SSR, a `POST /api/feature-flags` route wrote it, and a `BroadcastChannel` pushed resolved flags to
@@ -139,7 +175,8 @@ user regardless of actual entitlement. That was a real bug the old design had (`
 (*"resolves flags on a statically rendered route"*). A value computed once in the root layout would also go
 stale on client-side navigation, since layouts aren't re-rendered on navigation.
 
-**No React Context.** SWR's own cache — keyed by `[USER_FEATURE_FLAGS_SWR_KEY, uid]` — is what makes this
+**No React Context for per-user values.** (The global defaults do use one, purely to carry the layout's value
+to the hook.) SWR's own cache — keyed by `[USER_FEATURE_FLAGS_SWR_KEY, uid]` — is what makes this
 "resolve once, shared by every caller," not a Provider. Multiple components calling `useUserFeatureFlags()`
 dedupe onto one request the same way whether or not a Context wraps them; the only thing a Context would add
 is a slightly more convenient seam for injecting a fixed value in component tests. Given there's a genuine
@@ -162,6 +199,10 @@ explicit tab-to-tab coordination is needed for flags specifically (contrast with
 ---
 
 ## Testing
+
+`src/lib/default-user-feature-flags.server.spec.ts` covers the server fetch and its fallbacks, and
+`src/app/hooks/useUserFeatureFlags.spec.tsx` covers how the layers combine. Cypress runs in mock mode, so there
+the global defaults are always the in-code ones.
 
 `cypress/e2e/userFeatureFlags.cy.ts` covers: resolution on static and dynamic routes, defaults for
 flags the API omits, that the SWR entry survives client-side navigation without refetching, and that logout

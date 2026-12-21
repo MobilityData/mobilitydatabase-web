@@ -1,14 +1,12 @@
 import { useEffect } from 'react';
 import useSWR from 'swr';
 import { useAuthSession } from '../components/AuthSessionProvider';
+import { useDefaultUserFeatureFlags } from '../context/DefaultUserFeatureFlagsProvider';
 import {
   USER_FEATURE_FLAGS_SWR_KEY,
   fetchUserFeatureFlags,
 } from '../services/user-feature-flag-service';
-import {
-  defaultUserFeatureFlags,
-  type UserFeatureFlags,
-} from '../interface/UserFeatureFlags';
+import { type UserFeatureFlags } from '../interface/UserFeatureFlags';
 
 // Evaluated once at module load. False in production, so the Cypress
 // exposure effect below is a no-op without any per-render window access.
@@ -20,23 +18,25 @@ export interface UseUserFeatureFlagsResult {
   flags: UserFeatureFlags;
   /**
    * False while entitlement is genuinely unknown — auth has not resolved yet, or
-   * it has and the flags are still in flight. The flag values are placeholders
-   * until this is true.
+   * it has and the flags are still in flight. The flag values are the global
+   * defaults until this is true, so a per-user override may still change them.
    */
   isResolved: boolean;
 }
 
 /**
- * Returns the signed-in user's feature flags, falling back to
- * defaultUserFeatureFlags for anything missing, together with whether those
+ * Returns the current visitor's feature flags, together with whether those
  * values have been resolved yet.
  *
- * Flags are resolved entirely on the client, from the user service, keyed by the
- * live Firebase uid. There is deliberately no server-rendered seed: reading a
- * per-user cookie during render cannot work on statically rendered routes (Next
- * hands those an empty cookie store, so every read looks like a logged-out
- * user), and a value read in the root layout would go stale anyway, since
- * layouts are not re-rendered on client-side navigation.
+ * Signed-out and anonymous visitors get the global defaults, which the root
+ * layout fetches on the server and which are present from the first render
+ * (see default-user-feature-flags.server.ts).
+ *
+ * A signed-in user's own flags are resolved entirely on the client, from the
+ * user service, keyed by the live Firebase uid. There is deliberately no
+ * server-rendered seed for those: reading a per-user cookie during render
+ * cannot work on statically rendered routes (Next hands those an empty cookie
+ * store, so every read looks like a logged-out user).
  *
  * Every call shares one SWR cache entry per uid, so calling this from multiple
  * components triggers a single request rather than one per caller:
@@ -50,17 +50,19 @@ export interface UseUserFeatureFlagsResult {
  * - Refreshes come from a throttled revalidate on window focus, and from
  *   `revalidateUserFeatureFlags` when the auth session renews its token.
  *
- * While `isResolved` is false the flags are placeholders, so anything gating
- * visible UI should render a pending state rather than the not-entitled one.
+ * While `isResolved` is false the flags are the global defaults rather than this
+ * user's values, so anything that depends on per-user entitlement should render
+ * a pending state rather than the not-entitled one.
  *
  * @example
  * const { flags, isResolved } = useUserFeatureFlags();
  */
 export function useUserFeatureFlags(): UseUserFeatureFlagsResult {
   const { isAuthResolved, isAuthenticated, uid } = useAuthSession();
+  const defaultFlags = useDefaultUserFeatureFlags();
 
-  // Null key = no fetch. Anonymous and signed-out users are not entitled to
-  // anything, so defaults are the answer rather than a placeholder.
+  // Null key = no fetch. Anonymous and signed-out users have no overrides, so
+  // the global defaults are the answer rather than a placeholder.
   const cacheKey =
     isAuthenticated && uid != null ? [USER_FEATURE_FLAGS_SWR_KEY, uid] : null;
 
@@ -72,8 +74,8 @@ export function useUserFeatureFlags(): UseUserFeatureFlagsResult {
     keepPreviousData: false,
   });
 
-  const flags = data ?? defaultUserFeatureFlags;
-  // A failed fetch settles as "resolved" with the safe defaults rather than
+  const flags = data ?? defaultFlags;
+  // A failed fetch settles as "resolved" with the global defaults rather than
   // leaving consumers in a pending state forever.
   const isResolved =
     isAuthResolved &&

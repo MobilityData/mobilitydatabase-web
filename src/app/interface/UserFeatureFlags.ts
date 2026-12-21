@@ -22,7 +22,11 @@ export interface UserFeatureFlags {
   isGbfsValidatorEnabled: boolean;
 }
 
-/** Default values returned when the cookie is absent or a flag is not set for the user. */
+/**
+ * In-code fallback, used when the API omits a flag (e.g. it is disabled) or
+ * cannot be reached. Keep every flag off here: rollout happens by changing the
+ * flag's default in the user service, served by `GET /v1/feature_flags`.
+ */
 export const defaultUserFeatureFlags: UserFeatureFlags = {
   isNotificationsEnabled: false,
   isSealFilterEnabled: false,
