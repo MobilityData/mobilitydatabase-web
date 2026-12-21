@@ -53,8 +53,9 @@ sits under the `[locale]` segment.
 
 Server Components are the default: data fetching, token minting, Firebase Admin, Remote Config.
 Add `'use client'` only for interactivity (hooks, state, events). Server→client data crosses the boundary
-in exactly two payloads, both set up in `[locale]/layout.tsx`: `messages` (next-intl) and `remoteConfig`.
-User feature flags are **not** part of this boundary — they resolve entirely client-side (see below).
+in exactly three payloads, all set up in `[locale]/layout.tsx`: `messages` (next-intl), `remoteConfig` and
+`defaultUserFeatureFlags` (global defaults only). A user's own flags are **not** part of this boundary — they
+resolve entirely client-side (see below).
 **Never pass tokens or credentials to the client.**
 
 ### i18n is path-prefixed, not subdomain-based
@@ -115,9 +116,9 @@ Full detail, env vars, and troubleshooting: `docs/Authentication.md` (or the `mo
 
 | | Firebase Remote Config | User feature flags |
 |---|---|---|
-| Scope | Global | Per-user |
-| Source | Firebase | `GET /v1/user`, resolved client-side only |
-| Server read | `getRemoteConfigValues()` / `getUserRemoteConfigValues()` (`src/lib/remote-config.server.ts`) | None — no server-side equivalent, see below |
+| Scope | Global | Global default, overridable per user |
+| Source | Firebase | Defaults: `GET /v1/feature_flags` (server). Per user: `GET /v1/user` (client only) |
+| Server read | `getRemoteConfigValues()` / `getUserRemoteConfigValues()` (`src/lib/remote-config.server.ts`) | `getDefaultUserFeatureFlags()` (`src/lib/default-user-feature-flags.server.ts`), global defaults only |
 | Client read | `useRemoteConfig()` → `{ config }` | `useUserFeatureFlags()` (`src/app/hooks/useUserFeatureFlags.ts`) → `{ flags, isResolved }` |
 | Define a flag | `src/app/interface/RemoteConfig.ts` | `src/app/interface/UserFeatureFlags.ts` |
 
@@ -125,9 +126,13 @@ Remote Config is cached 5 min (dev) / 1 hour (prod) and has an admin email-regex
 boolean true (`featureFlagBypass`). Note `RemoteConfig.ts` carries a stale
 `// FEATUTRE BYPASS CURRENTLY DISABLED` comment — the bypass **is** active.
 
-User feature flags resolve **entirely on the client**, via a plain SWR hook keyed by the live Firebase uid
-(`src/app/services/user-feature-flag-service.ts`) — there is no cookie, no React context, and no
-server-rendered seed. `UserFeatureFlagsSync` (`src/app/components/UserFeatureFlagsSync.tsx`) mounts the hook
+Signed-out visitors get each flag's **global default**, fetched in the root layout with the guest token and
+cached like Remote Config. The in-code `defaultUserFeatureFlags` (all off) are only the fallback when the API
+omits a flag or fails.
+
+A signed-in user's own flags resolve **entirely on the client**, via a plain SWR hook keyed by the live Firebase uid
+(`src/app/services/user-feature-flag-service.ts`) — there is no cookie and no
+server-rendered seed for them. `UserFeatureFlagsSync` (`src/app/components/UserFeatureFlagsSync.tsx`) mounts the hook
 once, globally, in `providers.tsx` so flags resolve on every page, not only ones with a real consumer; the
 login/signup sagas seed the SWR cache from their own `GET /v1/user` call (`setUserFeatureFlagsCache()`) so
 the hook doesn't re-fetch on first render. A per-user cookie read during render can't work on statically
@@ -155,9 +160,9 @@ Prefer the ergonomic aliases and type guards in `src/app/services/feeds/utils.ts
 - `<Provider>` is mounted globally **without** `PersistGate` so SSG/SSR renders immediately.
   Wrap routes needing rehydrated state — or `useSearchParams()` — in `components/ReduxGateWrapper.tsx`.
   Check rehydration with `useRehydrated()`.
-- **React context** (not Redux) for theme and Remote Config.
+- **React context** (not Redux) for theme, Remote Config and the global user-flag defaults.
 - **SWR** for the `/feeds` search (`src/app/[locale]/feeds/lib/useFeedsSearch.ts`) and for user feature flags
-  (`useUserFeatureFlags()` — no context, see the feature-flag section above).
+  (`useUserFeatureFlags()`, see the feature-flag section above).
 - Typed hooks: `useAppDispatch`, `useAppSelector` from `src/app/hooks/`.
 
 `profile-reducer` `status` is a 10-value union; the load-bearing distinction is
@@ -310,7 +315,7 @@ interval doesn't fire under CI's `next start`.
 | Doc | What it covers |
 |---|---|
 | `docs/Authentication.md` | GCIP/IAP token flow, `md_session`, env vars, mock mode, troubleshooting |
-| `docs/user-feature-flags.md` | Per-user flags: cookie + BroadcastChannel, adding a flag, design rationale |
+| `docs/user-feature-flags.md` | User flags: global defaults, per-user overrides, adding a flag, design rationale |
 | `docs/feed-detail-caching-flow.md` | Feed-detail caching and revalidation (Mermaid) |
 | `docs/ssg-initial-flow.md` | Build-time SSG and hydration path (Mermaid) |
 | `src/app/api/revalidate/README.md` | Revalidate endpoint request/response contract |

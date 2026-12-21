@@ -14,8 +14,9 @@ interface Props {
  *
  * `isSealEnabled` is a per-user flag with no server-side read by design (see
  * docs/user-feature-flags.md), so this is the only place in the route where
- * its value exists. The guest half of the route is blocked server-side
- * instead — see the sibling `static/seal-of-reliability/page.tsx`.
+ * its value exists. The guest half of the route is gated server-side on the
+ * flag's global default instead — see the sibling
+ * `static/seal-of-reliability/page.tsx`.
  *
  * NOTE: This is a UX gate, not a security boundary. `children` is rendered on
  * the server regardless, so an unentitled user can still read the seal data
