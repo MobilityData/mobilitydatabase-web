@@ -133,12 +133,14 @@ export function GbfsValidateForm({
     // Drop the report on screen first: nothing of the previous feed may run
     // with the credentials set below for this one.
     dispatch(clear());
-    if (!requiresAuth) setAuth(undefined);
+    // Kept with this feed's URL: the page being left never sees them.
+    if (!requiresAuth) setAuth(url, undefined);
     else if (authType === AuthTypeEnum.BASIC)
-      setAuth({ authType, username, password });
-    else if (authType === AuthTypeEnum.BEARER) setAuth({ authType, token });
+      setAuth(url, { authType, username, password });
+    else if (authType === AuthTypeEnum.BEARER)
+      setAuth(url, { authType, token });
     else if (authType === AuthTypeEnum.OAUTH)
-      setAuth({ authType, clientId, clientSecret, tokenUrl });
+      setAuth(url, { authType, clientId, clientSecret, tokenUrl });
     router.push(`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(url)}`);
     onNavigate?.();
   };
@@ -388,7 +390,7 @@ export function GbfsValidateForm({
               onClick={() => {
                 // Samples are public: never send the previous feed's
                 // credentials to them.
-                setAuth(undefined);
+                setAuth(feed.url, undefined);
                 onNavigate?.();
               }}
               variant='outlined'

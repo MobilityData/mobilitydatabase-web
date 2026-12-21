@@ -52,7 +52,7 @@ function SystemReportButton({
   feedUrl: string;
 }): ReactElement | null {
   const t = useTranslations('gbfsValidator.aggregate');
-  const { auth } = useGbfsAuth();
+  const { auth, setAuth } = useGbfsAuth();
   const reportParams = useSelector(selectGbfsValidationParams);
   const pageFeedUrl = useSearchParams().get('AutoDiscoveryUrl');
   const scope = useGbfsCacheScope();
@@ -88,6 +88,10 @@ function SystemReportButton({
     <Button
       component={Link}
       href={`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(feedUrl)}`}
+      onClick={() => {
+        // The system is part of this feed: it gets the same credentials.
+        setAuth(feedUrl, auth);
+      }}
       variant='contained'
       startIcon={<FactCheckOutlined />}
       sx={{ alignSelf: 'flex-start' }}

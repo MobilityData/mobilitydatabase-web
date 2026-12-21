@@ -1,6 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import {
   type BasicAuth,
   type BearerTokenAuth,
@@ -19,102 +26,58 @@ export type GbfsAuthDetails =
   | OAuthClientCredentialsGrantAuth
   | undefined;
 
-interface GbfsAuthContextValue {
+/** Credentials entered for one feed. */
+interface FeedAuth {
+  feedUrl: string;
   auth: GbfsAuthDetails;
-  setAuth: (details: GbfsAuthDetails) => void;
+}
+
+interface GbfsAuthContextValue {
+  entries: FeedAuth[];
+  setAuth: (feedUrl: string, details: GbfsAuthDetails) => void;
   clearAuth: () => void;
-  buildAuthHeaders: () => Promise<Record<string, string> | undefined>;
 }
 
 const GbfsAuthContext = createContext<GbfsAuthContextValue | undefined>(
   undefined,
 );
 
-const defaultAuth: GbfsAuthDetails = undefined;
+// The feed being moved to, and the one being left: the page left behind
+// keeps its own credentials until the new one has replaced it, and Back
+// still finds them.
+const MAX_FEEDS = 2;
 
+/**
+ * Credentials for the feeds being validated, each kept with the feed URL it
+ * was entered for. They are never sent anywhere else: a page reads only
+ * those of its own feed (see useGbfsAuth).
+ */
 export function GbfsAuthProvider({
   children,
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const [auth, setAuthState] = useState<GbfsAuthDetails>(defaultAuth);
+  const [entries, setEntries] = useState<FeedAuth[]>([]);
 
-  const setAuth = (details: GbfsAuthDetails): void => {
-    setAuthState(details);
-  };
+  const setAuth = useCallback(
+    (feedUrl: string, auth: GbfsAuthDetails): void => {
+      setEntries((prev) =>
+        [{ feedUrl, auth }, ...prev.filter((e) => e.feedUrl !== feedUrl)].slice(
+          0,
+          MAX_FEEDS,
+        ),
+      );
+    },
+    [],
+  );
 
-  const clearAuth = (): void => {
-    setAuthState(defaultAuth);
-  };
-
-  const buildAuthHeaders = async (): Promise<
-    Record<string, string> | undefined
-  > => {
-    if (
-      auth?.authType === AuthTypeEnum.BASIC &&
-      // The RFC 7617 describes HTTP Basic Authentication doesn't prohibit the use of an empty username or password
-      (('username' in auth &&
-        auth.username != null &&
-        auth.username.trim() !== '') ||
-        ('password' in auth &&
-          auth.password != null &&
-          auth.password.trim() !== ''))
-    ) {
-      try {
-        const token = btoa(`${auth.username ?? ''}:${auth.password ?? ''}`);
-        return { Authorization: `Basic ${token}` };
-      } catch {
-        return undefined;
-      }
-    }
-    if (
-      auth?.authType === AuthTypeEnum.BEARER &&
-      'token' in auth &&
-      auth.token != null &&
-      auth.token.trim() !== ''
-    ) {
-      return { Authorization: `Bearer ${auth.token}` };
-    }
-    if (
-      auth?.authType === AuthTypeEnum.OAUTH &&
-      'clientId' in auth &&
-      'clientSecret' in auth &&
-      'tokenUrl' in auth &&
-      auth.clientId != null &&
-      auth.clientId.trim() !== '' &&
-      auth.clientSecret != null &&
-      auth.clientSecret.trim() !== '' &&
-      auth.tokenUrl != null &&
-      auth.tokenUrl.trim() !== ''
-    ) {
-      const tokenResp = await fetch(auth.tokenUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Authorization: `Basic ${btoa(
-            `${auth.clientId}:${auth.clientSecret}`,
-          )}`,
-        },
-        body: 'grant_type=client_credentials',
-        credentials: 'omit',
-      });
-      if (!tokenResp.ok) {
-        return undefined;
-      }
-      const tokenJson = await tokenResp.json();
-      const accessToken = tokenJson?.access_token ?? tokenJson?.token;
-      if (accessToken == null) {
-        return undefined;
-      }
-      const tokenType = tokenJson?.token_type ?? 'Bearer';
-      return { Authorization: `${tokenType} ${accessToken}` };
-    }
-    return undefined;
-  };
+  const clearAuth = useCallback((): void => {
+    setEntries([]);
+  }, []);
 
   const value = useMemo(
-    () => ({ auth, setAuth, clearAuth, buildAuthHeaders }),
-    [auth, setAuth, clearAuth, buildAuthHeaders],
+    () => ({ entries, setAuth, clearAuth }),
+    [entries, setAuth, clearAuth],
   );
 
   return (
@@ -124,10 +87,32 @@ export function GbfsAuthProvider({
   );
 }
 
-export function useGbfsAuth(): GbfsAuthContextValue {
+/** The credentials entered for `feedUrl`, if any. */
+export function authForFeed(
+  entries: FeedAuth[],
+  feedUrl: string | null,
+): GbfsAuthDetails {
+  return entries.find((e) => e.feedUrl === feedUrl)?.auth;
+}
+
+/**
+ * `auth` is the credentials of the feed this page is for (its
+ * `AutoDiscoveryUrl`). Credentials set for another feed, just before moving
+ * to it, never show up here, so nothing on this page can send them.
+ */
+export function useGbfsAuth(): {
+  auth: GbfsAuthDetails;
+  setAuth: GbfsAuthContextValue['setAuth'];
+  clearAuth: GbfsAuthContextValue['clearAuth'];
+} {
   const ctx = useContext(GbfsAuthContext);
+  const feedUrl = useSearchParams().get('AutoDiscoveryUrl');
   if (ctx == null) {
     throw new Error('useGbfsAuth must be used within GbfsAuthProvider');
   }
-  return ctx;
+  return {
+    auth: authForFeed(ctx.entries, feedUrl),
+    setAuth: ctx.setAuth,
+    clearAuth: ctx.clearAuth,
+  };
 }
