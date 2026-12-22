@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Box } from '@mui/material';
 import { useTranslations } from 'next-intl';
-import { type Viewer } from 'gtfs-garage-web';
+import { type NetworkTiles, type Viewer } from 'gtfs-garage-web';
 import { type DatasetProvider, mountDataset } from 'gtfs-garage-web/dataset';
 import { mapPart } from 'gtfs-garage-web/map';
 import { ParquetSource } from 'gtfs-garage-web/parquet';
@@ -35,6 +35,12 @@ interface GarageDatasetViewerProps {
   datasetId: string;
   /** Named in the viewer's waiting line. */
   description: string;
+  /**
+   * The catalog PMTiles to draw the map from: the feed's visualization
+   * dataset's, which may be another dataset of the feed.
+   * Omitted, the map is drawn from the dataset's own data.
+   */
+  pmtiles?: NetworkTiles;
   /**
    * Each state the viewer polls for a user dataset, so the page can show it
    * without polling the same dataset itself.
@@ -80,6 +86,7 @@ export default function GarageDatasetViewer({
   kind,
   datasetId,
   description,
+  pmtiles,
   onUserDataset,
 }: GarageDatasetViewerProps): React.ReactElement {
   const t = useTranslations('garage.viewer');
@@ -96,6 +103,9 @@ export default function GarageDatasetViewer({
   const modeAtMount = React.useRef(mode);
   modeAtMount.current = mode;
   const viewerRef = React.useRef<Viewer | undefined>(undefined);
+  // Compared by value: a new object with the same URLs must not remount.
+  const routesTiles = pmtiles?.routes;
+  const stopsTiles = pmtiles?.stops;
   // A ref, so a new callback each render doesn't mount the viewer again.
   const onUserDatasetRef = React.useRef(onUserDataset);
   onUserDatasetRef.current = onUserDataset;
@@ -119,6 +129,10 @@ export default function GarageDatasetViewer({
       description,
       pollMs: DATASET_POLL_INTERVAL_MS,
       map: mapPart,
+      pmtiles:
+        routesTiles != undefined && stopsTiles != undefined
+          ? { routes: routesTiles, stops: stopsTiles }
+          : undefined,
       theme: { mode: modeAtMount.current },
       quality: garageQualityOptions(
         kind,
@@ -170,6 +184,8 @@ export default function GarageDatasetViewer({
     kind,
     datasetId,
     description,
+    routesTiles,
+    stopsTiles,
     notFound,
     failed,
     uploadMissing,
