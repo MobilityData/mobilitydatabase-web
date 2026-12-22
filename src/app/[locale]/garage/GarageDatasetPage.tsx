@@ -22,10 +22,13 @@ import {
   GARAGE_DATASETS_SWR_KEY,
   getUserDataset,
   type UserDataset,
+  validateUserDataset,
 } from '../../services/garage-service';
 import { GARAGE_TARGET } from '../../constants/Navigation';
 import DatasetInfoButton from './components/DatasetInfoButton';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
+import { datasetRefreshInterval } from './lib/garageDatasets';
+import { useGaragePreferences } from './lib/useGaragePreferences';
 
 const GarageDatasetViewer = dynamic(
   async () => await import('./components/GarageDatasetViewer'),
@@ -52,9 +55,12 @@ export default function GarageDatasetPage({
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [isValidating, setIsValidating] = React.useState(false);
+  const { canValidate } = useGaragePreferences();
 
-  // Loaded once: while the dataset uploads or converts, the viewer polls it
-  // and hands each state over through `handleUserDataset`.
+  // While the dataset uploads or converts, the viewer polls it and hands each
+  // state over through `handleUserDataset`; once it is converted, this polls
+  // it while its validation is under way.
   const {
     data: dataset,
     error: loadError,
@@ -65,6 +71,7 @@ export default function GarageDatasetPage({
       ? [GARAGE_DATASET_SWR_KEY, uid, datasetId]
       : null,
     async ([, , id]: [string, string, string]) => await getUserDataset(id),
+    { refreshInterval: datasetRefreshInterval },
   );
 
   const isDeletingRef = React.useRef(false);
@@ -80,6 +87,20 @@ export default function GarageDatasetPage({
     },
     [mutate],
   );
+
+  const handleValidate = (): void => {
+    setIsValidating(true);
+    validateUserDataset(datasetId)
+      .then(async (validated) => {
+        await mutate(validated, { revalidate: false });
+      })
+      .catch(() => {
+        setActionError(t('validation.validateError'));
+      })
+      .finally(() => {
+        setIsValidating(false);
+      });
+  };
 
   const handleDelete = (): void => {
     isDeletingRef.current = true;
@@ -172,6 +193,8 @@ export default function GarageDatasetPage({
           onDelete={() => {
             setDeleteOpen(true);
           }}
+          onValidate={canValidate ? handleValidate : undefined}
+          isValidating={isValidating}
         />
       </Box>
       <GarageDatasetViewer

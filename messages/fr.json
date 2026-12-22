@@ -759,7 +759,8 @@
       "status": "Statut",
       "size": "Taille",
       "uploaded": "Téléversé",
-      "expires": "Expire"
+      "expires": "Expire",
+      "validation": "Validation"
     },
     "status": {
       "pendingUpload": "En attente du téléversement",
@@ -811,9 +812,31 @@
       "loadError": "Échec du chargement du jeu de données.",
       "notFound": "Ce jeu de données n'existe pas ou a expiré.",
       "failed": "Le jeu de données n'a pas pu être converti.",
-      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau.",
-      "otherDatasetTiles": "La carte est dessinée à partir du jeu de données {datasetId}, la dernière carte générée pour ce flux, et peut différer de ce jeu de données. Les listes et tableaux utilisent les fichiers de ce jeu de données.",
-      "openTilesDataset": "Ouvrir ce jeu de données"
+      "uploadMissing": "Le téléversement ne s'est jamais terminé. Supprimez ce jeu de données et téléversez le fichier à nouveau."
+    },
+    "validation": {
+      "label": "Validation",
+      "none": "Non validé",
+      "report": "Rapport",
+      "reportHtml": "Rapport HTML",
+      "reportJson": "Rapport JSON",
+      "failed": "Le jeu de données n'a pas pu être validé.",
+      "validate": "Valider",
+      "validateError": "Impossible de lancer la validation. Veuillez réessayer.",
+      "validateOnUpload": "Valider avec le validateur GTFS",
+      "autoValidate": "Valider les nouveaux téléversements",
+      "autoValidateHint": "Chaque jeu de données téléversé est aussi vérifié avec le validateur GTFS.",
+      "autoValidateError": "Impossible d'enregistrer votre préférence.",
+      "queued": "En attente de validation sur les serveurs de Mobility Database",
+      "validating": "Validation sur les serveurs de Mobility Database",
+      "notAvailable": "La validation n'est pas disponible pour votre compte.",
+      "latestVersion": "dernière",
+      "status": {
+        "pending": "En attente",
+        "running": "Validation",
+        "completed": "Validé",
+        "failed": "Échec"
+      }
     }
   },
   "contactUs": {

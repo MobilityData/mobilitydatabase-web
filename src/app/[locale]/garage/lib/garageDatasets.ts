@@ -1,6 +1,8 @@
 import type {
   UserDataset,
   UserDatasetStatus,
+  UserDatasetValidation,
+  UserDatasetValidationStatus,
 } from '../../../services/garage-service';
 
 /** How often the viewer refreshes a dataset while it is being uploaded or converted. */
@@ -25,6 +27,17 @@ export const DATASET_STATUS_DISPLAY: Record<
   failed: { labelKey: 'failed', color: 'error' },
 };
 
+/** Translation key (under `garage.validation.status`) and chip color per validation status. */
+export const VALIDATION_STATUS_DISPLAY: Record<
+  UserDatasetValidationStatus,
+  { labelKey: string; color: ChipColor }
+> = {
+  pending: { labelKey: 'pending', color: 'default' },
+  running: { labelKey: 'running', color: 'info' },
+  completed: { labelKey: 'completed', color: 'success' },
+  failed: { labelKey: 'failed', color: 'error' },
+};
+
 /**
  * How long a dataset can wait for its upload: the signed upload URL expires
  * after 15 minutes, and a dataset still waiting after that never moves on.
@@ -45,12 +58,57 @@ export function isDatasetInProgress(
   );
 }
 
-/** SWR refresh interval for the dataset list: poll while any dataset is in progress. */
+/**
+ * Whether the dataset's validation can still change on its own: waiting or
+ * running. A validation waiting for an upload that can no longer arrive never
+ * starts.
+ */
+export function isValidationInProgress(
+  dataset: Pick<UserDataset, 'status' | 'created_at' | 'validation'>,
+  now: number = Date.now(),
+): boolean {
+  const status = dataset.validation?.status;
+  if (status !== 'pending' && status !== 'running') {
+    return false;
+  }
+  return (
+    dataset.status !== 'pending_upload' || isDatasetInProgress(dataset, now)
+  );
+}
+
+/**
+ * Whether the user can ask for the dataset's validation: never asked for, or
+ * failed. A completed one keeps its report; one under way finishes on its own.
+ */
+export function canRequestValidation(
+  validation: UserDatasetValidation | null | undefined,
+): boolean {
+  return validation == null || validation.status === 'failed';
+}
+
+/** SWR refresh interval for the dataset list: poll while any dataset or its validation is in progress. */
 export function datasetsRefreshInterval(
   datasets: UserDataset[] | undefined,
 ): number {
-  return datasets?.some((dataset) => isDatasetInProgress(dataset)) === true
+  return datasets?.some(
+    (dataset) =>
+      isDatasetInProgress(dataset) || isValidationInProgress(dataset),
+  ) === true
     ? DATASETS_POLL_INTERVAL_MS
+    : 0;
+}
+
+/**
+ * SWR refresh interval for an open dataset: poll while its validation is in
+ * progress once it is converted. While it is converting, the viewer polls it.
+ */
+export function datasetRefreshInterval(
+  dataset: UserDataset | null | undefined,
+): number {
+  return dataset != null &&
+    !isDatasetInProgress(dataset) &&
+    isValidationInProgress(dataset)
+    ? DATASET_POLL_INTERVAL_MS
     : 0;
 }
 

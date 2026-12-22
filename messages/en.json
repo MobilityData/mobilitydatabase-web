@@ -759,7 +759,8 @@
       "status": "Status",
       "size": "Size",
       "uploaded": "Uploaded",
-      "expires": "Expires"
+      "expires": "Expires",
+      "validation": "Validation"
     },
     "status": {
       "pendingUpload": "Waiting for upload",
@@ -811,9 +812,31 @@
       "loadError": "Failed to load the dataset.",
       "notFound": "This dataset does not exist or has expired.",
       "failed": "The dataset could not be converted.",
-      "uploadMissing": "The upload never finished. Delete this dataset and upload the file again.",
-      "otherDatasetTiles": "The map is drawn from dataset {datasetId}, the feed's latest map build, and can differ from this dataset. Lists and tables use this dataset's own files.",
-      "openTilesDataset": "Open that dataset"
+      "uploadMissing": "The upload never finished. Delete this dataset and upload the file again."
+    },
+    "validation": {
+      "label": "Validation",
+      "none": "Not validated",
+      "report": "Report",
+      "reportHtml": "HTML report",
+      "reportJson": "JSON report",
+      "failed": "The dataset could not be validated.",
+      "validate": "Validate",
+      "validateError": "Failed to start the validation. Please try again.",
+      "validateOnUpload": "Validate with the GTFS validator",
+      "autoValidate": "Validate new uploads",
+      "autoValidateHint": "Each dataset you upload is also checked with the GTFS validator.",
+      "autoValidateError": "Failed to save your preference.",
+      "queued": "Waiting to be validated on Mobility Database servers",
+      "validating": "Validating on Mobility Database servers",
+      "notAvailable": "Validation is not available for your account.",
+      "latestVersion": "latest",
+      "status": {
+        "pending": "Waiting",
+        "running": "Validating",
+        "completed": "Validated",
+        "failed": "Failed"
+      }
     }
   },
   "contactUs": {

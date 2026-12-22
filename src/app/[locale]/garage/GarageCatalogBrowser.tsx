@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { Link as LocaleLink } from '../../../i18n/navigation';
-import { WarningContentBox } from '../../components/WarningContentBox';
 import { type GarageTiles } from './lib/catalogPmtiles';
 
 const GarageDatasetViewer = dynamic(
@@ -55,18 +54,6 @@ export default function GarageCatalogBrowser({
       >
         {title}
       </Typography>
-      {tiles != undefined && tiles.tilesDatasetId !== datasetId && (
-        <WarningContentBox>
-          {t('viewer.otherDatasetTiles', { datasetId: tiles.tilesDatasetId })}{' '}
-          <LocaleLink
-            href={`/garage/feeds/${encodeURIComponent(
-              feedId,
-            )}/${encodeURIComponent(tiles.tilesDatasetId)}`}
-          >
-            {t('viewer.openTilesDataset')}
-          </LocaleLink>
-        </WarningContentBox>
-      )}
       <GarageDatasetViewer
         kind='catalog'
         datasetId={datasetId}

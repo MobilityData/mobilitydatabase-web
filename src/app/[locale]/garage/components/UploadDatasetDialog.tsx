@@ -5,11 +5,13 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   LinearProgress,
   Typography,
 } from '@mui/material';
@@ -41,6 +43,10 @@ interface UploadDatasetDialogProps {
   onDatasetDiscarded: () => void;
   /** The file was uploaded; the dataset's conversion starts on its own. */
   onUploaded: (datasetId: string) => void;
+  /** Offer to validate the dataset too; for users who can validate. */
+  canValidate?: boolean;
+  /** Whether the validation option starts checked: the user's `auto_validate`. */
+  validateByDefault?: boolean;
 }
 
 const statusOf = (error: unknown): number | undefined =>
@@ -52,6 +58,8 @@ export default function UploadDatasetDialog({
   onDatasetCreated,
   onDatasetDiscarded,
   onUploaded,
+  canValidate = false,
+  validateByDefault = false,
 }: UploadDatasetDialogProps): React.ReactElement {
   const t = useTranslations('garage');
   const [file, setFile] = React.useState<File | null>(null);
@@ -61,6 +69,11 @@ export default function UploadDatasetDialog({
   const [stage, setStage] = React.useState<Stage>('idle');
   const [percent, setPercent] = React.useState(0);
   const [isDragging, setIsDragging] = React.useState(false);
+  // Null until the user changes it: the preference decides, even once it loads.
+  const [validateChoice, setValidateChoice] = React.useState<boolean | null>(
+    null,
+  );
+  const validate = validateChoice ?? validateByDefault;
   const abortController = React.useRef<AbortController | null>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const isBusy = stage !== 'idle';
@@ -80,6 +93,7 @@ export default function UploadDatasetDialog({
     setStage('idle');
     setPercent(0);
     setIsDragging(false);
+    setValidateChoice(null);
     abortController.current = null;
   };
 
@@ -108,7 +122,11 @@ export default function UploadDatasetDialog({
 
     let created;
     try {
-      created = await createUserDatasetUpload(file.name, file.size);
+      created = await createUserDatasetUpload(
+        file.name,
+        file.size,
+        canValidate ? validate : undefined,
+      );
     } catch (createError) {
       if (!controller.signal.aborted) {
         setError(uploadErrorKey(statusOf(createError), 'create'));
@@ -239,6 +257,22 @@ export default function UploadDatasetDialog({
             }}
           />
         </Box>
+        {canValidate && (
+          <FormControlLabel
+            sx={{ mt: 1 }}
+            control={
+              <Checkbox
+                checked={validate}
+                disabled={isBusy}
+                onChange={(event) => {
+                  setValidateChoice(event.target.checked);
+                }}
+                data-testid='garageUploadValidate'
+              />
+            }
+            label={t('validation.validateOnUpload')}
+          />
+        )}
         {error !== null && (
           <Alert severity='error' sx={{ mt: 2 }}>
             {t(`upload.errors.${error}`)}

@@ -6,16 +6,22 @@ import {
   Box,
   Button,
   IconButton,
+  Link,
   Popover,
   Tooltip,
   Typography,
 } from '@mui/material';
-import { DeleteOutlined, InfoOutlined } from '@mui/icons-material';
+import {
+  DeleteOutlined,
+  FactCheckOutlined,
+  InfoOutlined,
+} from '@mui/icons-material';
 import type { UserDataset } from '../../../services/garage-service';
 import { displayFormattedDate, formatDateShort } from '../../../utils/date';
-import { formatFileSize } from '../lib/garageDatasets';
+import { canRequestValidation, formatFileSize } from '../lib/garageDatasets';
 import CopyButton from './CopyButton';
 import DatasetStatusChip from './DatasetStatusChip';
+import ValidationStatusChip from './ValidationStatusChip';
 
 function InfoRow({
   label,
@@ -41,17 +47,23 @@ function InfoRow({
 }
 
 /**
- * An info icon that opens a dataset's details: status, size, dates, ID and
- * the conversion error, with Delete when `onDelete` is given. Clicks inside
- * it never reach the row or page it sits in.
+ * An info icon that opens a dataset's details: status, size, dates, ID, the
+ * conversion error and the validation with its reports, with Validate when
+ * `onValidate` is given and the dataset can be validated, and Delete when
+ * `onDelete` is given. Clicks inside it never reach the row or page it sits in.
  */
 export default function DatasetInfoButton({
   dataset,
   onDelete,
+  onValidate,
+  isValidating = false,
   align = 'right',
 }: {
   dataset: UserDataset;
   onDelete?: () => void;
+  /** Ask for the dataset's validation; for users who can validate. */
+  onValidate?: () => void;
+  isValidating?: boolean;
   /** Which edge of the icon the popover lines up with. */
   align?: 'left' | 'right';
 }): React.ReactElement {
@@ -127,6 +139,40 @@ export default function DatasetInfoButton({
               ? formatDateShort(dataset.expires_at)
               : t('never')}
           </InfoRow>
+          {(onValidate != null || dataset.validation != null) && (
+            <InfoRow label={t('validation.label')}>
+              {dataset.validation != null ? (
+                <ValidationStatusChip validation={dataset.validation} />
+              ) : (
+                t('validation.none')
+              )}
+            </InfoRow>
+          )}
+          {dataset.validation?.status === 'completed' && (
+            <InfoRow label={t('validation.report')}>
+              {dataset.validation.report_html_url != null && (
+                <Link
+                  href={dataset.validation.report_html_url}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  sx={{ mr: 1.5 }}
+                  data-testid='garageValidationReportHtml'
+                >
+                  {t('validation.reportHtml')}
+                </Link>
+              )}
+              {dataset.validation.report_json_url != null && (
+                <Link
+                  href={dataset.validation.report_json_url}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  data-testid='garageValidationReportJson'
+                >
+                  {t('validation.reportJson')}
+                </Link>
+              )}
+            </InfoRow>
+          )}
           <InfoRow label={t('info.datasetId')}>
             <Box component='span' sx={{ fontFamily: 'monospace', mr: 0.5 }}>
               {dataset.id}
@@ -139,21 +185,43 @@ export default function DatasetInfoButton({
             {dataset.error ?? t('viewer.failed')}
           </Typography>
         )}
-        {onDelete != null && (
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-            <Button
-              variant='outlined'
-              color='error'
-              size='small'
-              startIcon={<DeleteOutlined />}
-              onClick={() => {
-                setAnchor(null);
-                onDelete();
-              }}
-              data-testid='garageDeleteDatasetButton'
-            >
-              {t('delete')}
-            </Button>
+        {dataset.validation?.status === 'failed' && (
+          <Typography variant='body2' color='error' sx={{ mt: 1.5 }}>
+            {dataset.validation.error ?? t('validation.failed')}
+          </Typography>
+        )}
+        {(onDelete != null ||
+          (onValidate != null && canRequestValidation(dataset.validation))) && (
+          <Box
+            sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}
+          >
+            {onValidate != null && canRequestValidation(dataset.validation) && (
+              <Button
+                variant='outlined'
+                size='small'
+                startIcon={<FactCheckOutlined />}
+                disabled={isValidating}
+                onClick={onValidate}
+                data-testid='garageValidateDatasetButton'
+              >
+                {t('validation.validate')}
+              </Button>
+            )}
+            {onDelete != null && (
+              <Button
+                variant='outlined'
+                color='error'
+                size='small'
+                startIcon={<DeleteOutlined />}
+                onClick={() => {
+                  setAnchor(null);
+                  onDelete();
+                }}
+                data-testid='garageDeleteDatasetButton'
+              >
+                {t('delete')}
+              </Button>
+            )}
           </Box>
         )}
       </Popover>
