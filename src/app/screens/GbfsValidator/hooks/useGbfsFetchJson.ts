@@ -45,6 +45,8 @@ function getOrigin(url: string): string {
  * when the feed allows it, the server proxy (/api/gbfs-proxy) when the feed
  * blocks browsers (CORS) or needs credentials, which are never sent from the
  * browser. Used by the map data and by the error details' file view.
+ * The active feed's credentials go with every file its auto-discovery lists,
+ * even on another domain: the feed's publisher chose where its files live.
  */
 export function useGbfsFetchJson(): (
   url: string,

@@ -188,7 +188,7 @@ export interface GbfsProxyRequest {
     clientId?: string;
     clientSecret?: string;
     tokenUrl?: string;
-    /** For type 'headers': sent as-is, same-origin only. */
+    /** For type 'headers': sent to `url`, but not on cross-origin redirects. */
     headers?: Array<{ key: string; value: string }>;
   };
 }

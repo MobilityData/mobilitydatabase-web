@@ -32,8 +32,21 @@ describe('getCustomHeaderError', () => {
     }
   });
 
-  it('rejects values with line breaks or NUL', () => {
-    for (const value of ['a\r\nInjected: 1', 'a\nb', 'a\0b']) {
+  it('accepts tabs, printable ASCII and U+0080-U+00FF in values', () => {
+    for (const value of ['a\tb', ' ~!"{}', 'cl\u00e9 \u00ff']) {
+      expect(getCustomHeaderError({ key: 'X-Key', value })).toBeUndefined();
+    }
+  });
+
+  it('rejects values that cannot be sent in an HTTP header', () => {
+    for (const value of [
+      'a\r\nInjected: 1',
+      'a\nb',
+      'a\0b',
+      'a\u0001b',
+      'a\u007fb',
+      'a\u201cb',
+    ]) {
       expect(getCustomHeaderError({ key: 'X-Key', value })).toBe(
         'invalidValue',
       );
@@ -49,6 +62,21 @@ describe('toRequestHeaders', () => {
         { key: '', value: 'unused' },
       ]),
     ).toEqual([{ key: 'X-API-Key', value: ' v ' }]);
+  });
+});
+
+describe('toRequestHeaders with a repeated name', () => {
+  it('keeps the last row, comparing names case-insensitively', () => {
+    expect(
+      toRequestHeaders([
+        { key: 'X-API-Key', value: 'old' },
+        { key: 'X-Other', value: 'o' },
+        { key: 'x-api-key', value: 'new' },
+      ]),
+    ).toEqual([
+      { key: 'x-api-key', value: 'new' },
+      { key: 'X-Other', value: 'o' },
+    ]);
   });
 });
 

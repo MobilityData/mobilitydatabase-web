@@ -121,6 +121,21 @@ describe('POST /api/gbfs-proxy custom headers', () => {
     });
   });
 
+  it('sends only the last value of a repeated header name', async () => {
+    guard.publicFetch.mockResolvedValue(upstream());
+    await post({
+      type: 'headers',
+      headers: [
+        { key: 'X-API-Key', value: 'old' },
+        { key: 'x-api-key', value: 'new' },
+      ],
+    });
+    const init = guard.publicFetch.mock.calls[0][1] as {
+      headers: Record<string, string>;
+    };
+    expect(new Headers(init.headers).get('x-api-key')).toBe('new');
+  });
+
   it('does not forward the headers on a cross-origin redirect', async () => {
     guard.publicFetch
       .mockResolvedValueOnce(upstream(302, 'https://other.example/gbfs.json'))
@@ -140,6 +155,7 @@ describe('POST /api/gbfs-proxy custom headers', () => {
     ['a restricted header', [{ key: 'Host', value: 'internal' }]],
     ['an invalid header name', [{ key: 'X-Key: secret', value: '' }]],
     ['a value with a line break', [{ key: 'X-Key', value: 'a\r\nB: c' }]],
+    ['a value with a curly quote', [{ key: 'X-Key', value: 'a\u201cb' }]],
     ['no header with a key', [{ key: '', value: 'x' }]],
     ['headers that are not a list', 'X-Key: secret'],
     ['a row without a string value', [{ key: 'X-Key', value: 1 }]],

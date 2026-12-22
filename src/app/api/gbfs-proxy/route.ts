@@ -225,7 +225,7 @@ function buildCustomHeaders(headers: unknown): Record<string, string> {
     if (error === 'invalidName') throw new Error('Invalid header name');
     if (error === 'restrictedName') throw new Error('Header not allowed');
     if (error === 'invalidValue') {
-      throw new Error('Header value must not contain line breaks');
+      throw new Error('Header value contains invalid characters');
     }
     result[header.key] = header.value;
   }

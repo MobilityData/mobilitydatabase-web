@@ -19,6 +19,9 @@ export type CustomHeaderError =
 /** RFC 9110 token characters: the only ones allowed in a header name. */
 const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
+/** Anything but tab, printable ASCII and U+0080-U+00FF: Fetch refuses it. */
+const INVALID_VALUE = /[^\t\x20-\x7e\x80-\xff]/;
+
 /** Connection and framing headers the HTTP client manages itself. */
 const RESTRICTED_HEADERS = new Set([
   'host',
@@ -46,15 +49,24 @@ export function getCustomHeaderError(
   if (RESTRICTED_HEADERS.has(key.toLowerCase())) {
     return 'restrictedName';
   }
-  if (/[\r\n\0]/.test(header.value)) return 'invalidValue';
+  if (INVALID_VALUE.test(header.value)) return 'invalidValue';
   return undefined;
 }
 
-/** The rows to send: those with a key, keys trimmed. */
+/**
+ * The rows to send: those with a key, keys trimmed. Header names are
+ * case-insensitive, so when a name is repeated only its last row is kept, as
+ * the validator does. Fetch would join their values with a comma instead.
+ */
 export function toRequestHeaders(headers: CustomHeader[]): CustomHeader[] {
-  return headers
-    .map((h) => ({ key: h.key.trim(), value: h.value }))
-    .filter((h) => h.key !== '');
+  const byName = new Map<string, CustomHeader>();
+  for (const header of headers) {
+    const key = header.key.trim();
+    if (key !== '') {
+      byName.set(key.toLowerCase(), { key, value: header.value });
+    }
+  }
+  return [...byName.values()];
 }
 
 /**
@@ -62,10 +74,9 @@ export function toRequestHeaders(headers: CustomHeader[]): CustomHeader[] {
  * such row is valid.
  */
 export function areCustomHeadersValid(headers: CustomHeader[]): boolean {
-  const toSend = toRequestHeaders(headers);
   return (
-    toSend.length > 0 &&
-    toSend.every((h) => getCustomHeaderError(h) === undefined)
+    toRequestHeaders(headers).length > 0 &&
+    headers.every((h) => getCustomHeaderError(h) === undefined)
   );
 }
 

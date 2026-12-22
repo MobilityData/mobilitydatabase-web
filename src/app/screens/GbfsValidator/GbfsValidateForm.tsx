@@ -102,7 +102,7 @@ const AUTH_OPTIONS: Array<{ value: AuthTypeEnum; label: string }> = [
 const HEADER_ERROR_TEXT: Record<CustomHeaderError, string> = {
   invalidName: 'Not a valid header name',
   restrictedName: 'This header cannot be set',
-  invalidValue: 'Value cannot contain line breaks',
+  invalidValue: 'Value contains characters that cannot be sent',
 };
 
 interface HeaderRow extends CustomHeader {
@@ -167,14 +167,15 @@ export function GbfsValidateForm({
 
   const submit = (): void => {
     if (isSubmitDisabled) return;
-    if (!requiresAuth) setAuth(undefined);
+    if (!requiresAuth) setAuth(url, undefined);
     else if (authType === AuthTypeEnum.BASIC)
-      setAuth({ authType, username, password });
-    else if (authType === AuthTypeEnum.BEARER) setAuth({ authType, token });
+      setAuth(url, { authType, username, password });
+    else if (authType === AuthTypeEnum.BEARER)
+      setAuth(url, { authType, token });
     else if (authType === AuthTypeEnum.OAUTH)
-      setAuth({ authType, clientId, clientSecret, tokenUrl });
+      setAuth(url, { authType, clientId, clientSecret, tokenUrl });
     else if (authType === AuthTypeEnum.CUSTOM_HEADERS)
-      setAuth({ authType, headers: toRequestHeaders(headers) });
+      setAuth(url, { authType, headers: toRequestHeaders(headers) });
     router.push(`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(url)}`);
     onNavigate?.();
   };
@@ -522,9 +523,8 @@ export function GbfsValidateForm({
               href={`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(feed.url)}`}
               clickable
               onClick={() => {
-                // Samples are public: never send the previous feed's
-                // credentials to them.
-                setAuth(undefined);
+                // Samples are public: forget the previous credentials.
+                setAuth(feed.url, undefined);
                 onNavigate?.();
               }}
               variant='outlined'

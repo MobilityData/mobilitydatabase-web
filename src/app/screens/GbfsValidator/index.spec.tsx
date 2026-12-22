@@ -21,7 +21,10 @@ jest.mock('./GbfsValidatorLanding', () => ({
     return (
       <button
         onClick={() => {
-          setAuth({ authType: AuthTypeEnum.BEARER, token: 'test-token' });
+          setAuth('https://feed.example/gbfs.json', {
+            authType: AuthTypeEnum.BEARER,
+            token: 'test-token',
+          });
         }}
       >
         submit
@@ -50,9 +53,6 @@ describe('GbfsValidator credentials', () => {
     setQuery('');
     const { rerender } = render(tree());
     fireEvent.click(screen.getByText('submit'));
-    // Still on the landing page: the navigation has not finished yet.
-    expect(screen.getByTestId('auth').textContent).toBe(AuthTypeEnum.BEARER);
-
     setQuery('AutoDiscoveryUrl=https://feed.example/gbfs.json');
     rerender(tree());
     expect(screen.getByText('report')).toBeTruthy();
@@ -67,6 +67,9 @@ describe('GbfsValidator credentials', () => {
     rerender(tree());
 
     setQuery('');
+    rerender(tree());
+    // Opening the same feed again must not bring them back.
+    setQuery('AutoDiscoveryUrl=https://feed.example/gbfs.json');
     rerender(tree());
     expect(screen.getByTestId('auth').textContent).toBe('none');
   });
