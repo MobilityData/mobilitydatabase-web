@@ -118,6 +118,11 @@ export interface GbfsGeofencingData {
 export interface GbfsFeedData {
   /** Detected GBFS version */
   version: string;
+  /**
+   * The feed lists several systems (e.g. one per city). The records below
+   * are one system's, so none are loaded.
+   */
+  isAggregate?: boolean;
   /** System-level info */
   systemInfo?: {
     system_id?: string;

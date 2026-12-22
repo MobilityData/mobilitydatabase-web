@@ -5,6 +5,7 @@ import {
   readErrorLink,
   resolveErrorLink,
   withErrorLink,
+  withSystem,
 } from './errorLink';
 
 const err = (instancePath: string, message: string): FileError => ({
@@ -156,5 +157,15 @@ describe('errorLink', () => {
       expect(resolved?.error).toBeUndefined();
       expect(resolved?.groupKeys).toHaveLength(2);
     });
+  });
+
+  it('switches system without keeping a link into the previous one', () => {
+    const search = withErrorLink(`?${FEED}&lang=fr&system=oslo`, {
+      file: 'station_status',
+      error: '/data/stations/1/name',
+    });
+    expect(new URLSearchParams(search).get('system')).toBe('oslo');
+    expect(withSystem(search, 'paris')).toBe(`?${FEED}&lang=fr&system=paris`);
+    expect(withSystem(search, null)).toBe(`?${FEED}&lang=fr`);
   });
 });

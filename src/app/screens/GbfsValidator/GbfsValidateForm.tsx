@@ -18,8 +18,15 @@ import {
   type Theme,
 } from '@mui/material';
 import { useState } from 'react';
+import { useDispatch } from 'react-redux';
+import { useSearchParams } from 'next/navigation';
 import { Link as LocaleLink, useRouter } from '../../../i18n/navigation';
-import { AuthTypeEnum, useGbfsAuth } from '../../context/GbfsAuthProvider';
+import {
+  AuthTypeEnum,
+  type GbfsAuthDetails,
+  useGbfsAuth,
+} from '../../context/GbfsAuthProvider';
+import { clear, validateStart } from '../../store/gbfs-validator-reducer';
 
 // GBFS brand cyan. Text on top of it stays black.
 export const GBFS_CYAN = '#43e0ff';
@@ -102,7 +109,9 @@ export function GbfsValidateForm({
   onNavigate,
 }: GbfsValidateFormProps): React.ReactElement {
   const router = useRouter();
+  const dispatch = useDispatch();
   const { setAuth } = useGbfsAuth();
+  const pageFeedUrl = useSearchParams().get('AutoDiscoveryUrl');
   const [url, setUrl] = useState('');
   const [requiresAuth, setRequiresAuth] = useState(false);
   const [authType, setAuthTypeRaw] = useState<AuthTypeEnum | ''>('');
@@ -127,13 +136,28 @@ export function GbfsValidateForm({
 
   const submit = (): void => {
     if (isSubmitDisabled) return;
-    if (!requiresAuth) setAuth(undefined);
-    else if (authType === AuthTypeEnum.BASIC)
-      setAuth({ authType, username, password });
-    else if (authType === AuthTypeEnum.BEARER) setAuth({ authType, token });
-    else if (authType === AuthTypeEnum.OAUTH)
-      setAuth({ authType, clientId, clientSecret, tokenUrl });
-    router.push(`/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(url)}`);
+    const auth: GbfsAuthDetails = !requiresAuth
+      ? undefined
+      : authType === AuthTypeEnum.BASIC
+        ? { authType, username, password }
+        : authType === AuthTypeEnum.BEARER
+          ? { authType, token }
+          : { authType: AuthTypeEnum.OAUTH, clientId, clientSecret, tokenUrl };
+    if (url === pageFeedUrl) {
+      // This page's own feed: the URL doesn't change, so nothing would start
+      // a validation. Validate it again, with the credentials entered now.
+      dispatch(validateStart({ feedUrl: url, auth }));
+      setAuth(url, auth);
+    } else {
+      // Drop the report on screen first: nothing of the previous feed may
+      // run with the credentials set below for this one.
+      dispatch(clear());
+      // Kept with this feed's URL: the page being left never sees them.
+      setAuth(url, auth);
+      router.push(
+        `/gbfs-validator?AutoDiscoveryUrl=${encodeURIComponent(url)}`,
+      );
+    }
     onNavigate?.();
   };
 
@@ -382,7 +406,7 @@ export function GbfsValidateForm({
               onClick={() => {
                 // Samples are public: never send the previous feed's
                 // credentials to them.
-                setAuth(undefined);
+                setAuth(feed.url, undefined);
                 onNavigate?.();
               }}
               variant='outlined'

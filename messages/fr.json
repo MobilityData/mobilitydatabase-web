@@ -1360,6 +1360,19 @@
       "logo": "Logo Mobility Database"
     }
   },
+  "gbfsValidator": {
+    "aggregate": {
+      "chip": "Flux agrégé · {count, plural, one {# système} other {# systèmes}}",
+      "chipTooltip": "Ce flux regroupe les fichiers de plusieurs systèmes.",
+      "systemCount": "{count, plural, one {# système} other {# systèmes}} dans ce flux agrégé",
+      "sharedFiles": "Fichiers communs",
+      "fileCount": "{count, plural, one {# fichier} other {# fichiers}}",
+      "filesWithErrors": "{count, plural, one {# fichier avec erreurs} other {# fichiers avec erreurs}}",
+      "filesNotLoaded": "{count, plural, one {# fichier non chargé} other {# fichiers non chargés}}",
+      "validateSystem": "Valider ce système",
+      "noSystemFeed": "Ce système ne publie pas son propre gbfs.json : il ne peut pas être validé seul."
+    }
+  },
   "gbfsMap": {
     "stations": "Stations",
     "vehicles": "Véhicules",

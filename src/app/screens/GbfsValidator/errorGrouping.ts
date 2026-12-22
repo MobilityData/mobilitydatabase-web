@@ -51,24 +51,63 @@ export function distinctFiles(files: GbfsFile[]): GbfsFile[] {
  * feeds publish a copy of each file per language, and the validator reports
  * an error in every copy; for totals and the map an error is the same
  * problem whichever copy it was found in. (The results list shows one
- * language at a time, so it keeps every copy's errors.)
+ * language at a time, so it keeps every copy's errors.) The systems of an
+ * aggregate feed share file names; each system's errors count.
  */
 export function withoutLanguageRepeats(files: GbfsFile[]): GbfsFile[] {
-  const seen = new Set<string>();
-  const firstTime = (key: string): boolean => {
-    if (seen.has(key)) return false;
-    seen.add(key);
+  const system = systemOf(files);
+  // The file each error was last seen in.
+  const seen = new Map<string, GbfsFile>();
+  const isNew = (key: string, file: GbfsFile): boolean => {
+    const last = seen.get(key);
+    if (last === file || (last != null && last.language !== file.language)) {
+      return false;
+    }
+    seen.set(key, file);
     return true;
   };
   return distinctFiles(files).map((f) => ({
     ...f,
     errors: (f.errors ?? []).filter((e) =>
-      firstTime(`e|${f.name ?? ''}|${e.instancePath ?? ''}|${e.message ?? ''}`),
+      isNew(
+        `e|${system(f)}|${f.name ?? ''}|${e.instancePath ?? ''}|${e.message ?? ''}`,
+        f,
+      ),
     ),
     systemErrors: (f.systemErrors ?? []).filter((e) =>
-      firstTime(`s|${f.name ?? ''}|${e.error ?? ''}|${e.message ?? ''}`),
+      isNew(
+        `s|${system(f)}|${f.name ?? ''}|${e.error ?? ''}|${e.message ?? ''}`,
+        f,
+      ),
     ),
   }));
+}
+
+/**
+ * Which system a file belongs to, the same in every language: its URL
+ * without its language and file name. Only for aggregate feeds (several
+ * system_information files in one language); otherwise every file is in the
+ * one system, which keeps language copies at unrelated URLs together.
+ */
+function systemOf(files: GbfsFile[]): (file: GbfsFile) => string {
+  const systemsPerLanguage = new Map<string, Set<string>>();
+  for (const f of files) {
+    if (f.name !== 'system_information' || f.url == null) continue;
+    const lang = f.language ?? '';
+    const urls = systemsPerLanguage.get(lang) ?? new Set<string>();
+    urls.add(f.url);
+    systemsPerLanguage.set(lang, urls);
+  }
+  const isAggregate = [...systemsPerLanguage.values()].some((u) => u.size > 1);
+  if (!isAggregate) return () => '';
+  return ({ url, name, language }) =>
+    (url ?? '')
+      .split(/([/?&=])/)
+      .filter(
+        (part) =>
+          part !== language && part !== name && part !== `${name ?? ''}.json`,
+      )
+      .join('');
 }
 
 // "123 is not a valid enum value": the rejected value leads the message.

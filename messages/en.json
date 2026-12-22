@@ -1360,6 +1360,19 @@
       "logo": "Mobility Database logo"
     }
   },
+  "gbfsValidator": {
+    "aggregate": {
+      "chip": "Aggregate feed · {count, plural, one {# system} other {# systems}}",
+      "chipTooltip": "This feed lists the files of several systems.",
+      "systemCount": "{count, plural, one {# system} other {# systems}} in this aggregate feed",
+      "sharedFiles": "Shared files",
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "filesWithErrors": "{count, plural, one {# file with errors} other {# files with errors}}",
+      "filesNotLoaded": "{count, plural, one {# file not loaded} other {# files not loaded}}",
+      "validateSystem": "Validate this system",
+      "noSystemFeed": "This system doesn't publish its own gbfs.json, so it can't be validated on its own."
+    }
+  },
   "gbfsMap": {
     "stations": "Stations",
     "vehicles": "Vehicles",

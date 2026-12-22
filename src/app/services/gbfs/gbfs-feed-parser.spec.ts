@@ -1,4 +1,8 @@
-import { autoDiscoveryLanguage, buildGbfsFeedData } from './gbfs-feed-parser';
+import {
+  autoDiscoveryLanguage,
+  buildGbfsFeedData,
+  parseAutoDiscovery,
+} from './gbfs-feed-parser';
 
 const systemInfo = (
   version: string,
@@ -168,5 +172,37 @@ describe('buildGbfsFeedData geofencing rules', () => {
     });
     expect(rule.ride_start_allowed).toBe(true);
     expect(rule.ride_end_allowed).toBe(false);
+  });
+});
+
+describe('aggregate feeds', () => {
+  const systemInformation = (path: string): { name: string; url: string } => ({
+    name: 'system_information',
+    url: `https://x.com/${path}/system_information.json`,
+  });
+
+  it('loads no files when the feed lists several systems', () => {
+    const autoDiscovery = {
+      version: '2.3',
+      data: {
+        en: { feeds: [systemInformation('oslo'), systemInformation('paris')] },
+      },
+    };
+    expect(parseAutoDiscovery(autoDiscovery)).toEqual({});
+    expect(buildGbfsFeedData({ autoDiscovery }).isAggregate).toBe(true);
+  });
+
+  it('does not take language copies for systems', () => {
+    const autoDiscovery = {
+      version: '2.3',
+      data: {
+        en: { feeds: [systemInformation('en')] },
+        fr: { feeds: [systemInformation('fr')] },
+      },
+    };
+    expect(parseAutoDiscovery(autoDiscovery, 'fr')).toEqual({
+      system_information: 'https://x.com/fr/system_information.json',
+    });
+    expect(buildGbfsFeedData({ autoDiscovery }).isAggregate).toBe(false);
   });
 });
