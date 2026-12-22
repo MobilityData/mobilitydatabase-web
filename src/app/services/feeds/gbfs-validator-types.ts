@@ -5,27 +5,66 @@
 
 export interface paths {
   '/validate': {
-    /** Validate GBFS feed */
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Validate GBFS feed
+     * @description Validate a GBFS feed. Provide the URL of the feed's auto-discovery file (`gbfs.json`) and, if the feed
+     *     requires it, authentication details. Returns the validation result for every file in the feed.
+     */
     post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
       requestBody: components['requestBodies']['ValidateRequestBody'];
       responses: {
         /** @description Validation result */
         200: {
+          headers: {
+            [name: string]: unknown;
+          };
           content: {
             'application/json': components['schemas']['ValidationResult'];
           };
         };
+        /**
+         * @description The feedUrl is missing or is not a valid URL, or auth is invalid: authType is missing
+         *     or unsupported, the fields its type needs are missing, or a custom header is invalid.
+         */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['RequestError'];
+          };
+        };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
   };
 }
-
 export type webhooks = Record<string, never>;
-
 export interface components {
   schemas: {
     BasicAuth: {
-      /** @example BasicAuth */
+      /**
+       * @description Must be basicAuth
+       * @example basicAuth
+       */
       authType?: string;
       /** @example username */
       username?: string;
@@ -33,13 +72,19 @@ export interface components {
       password?: string;
     };
     BearerTokenAuth: {
-      /** @example bearerToken */
+      /**
+       * @description Must be bearerToken
+       * @example bearerToken
+       */
       authType?: string;
       /** @example THE_TOKEN */
       token?: string;
     };
     OAuthClientCredentialsGrantAuth: {
-      /** @example OAuthClientCredentialsGrantAuth */
+      /**
+       * @description Must be oauthClientCredentialsGrant
+       * @example oauthClientCredentialsGrant
+       */
       authType?: string;
       /** @example CLIENT_ID */
       clientId?: string;
@@ -48,18 +93,61 @@ export interface components {
       /** @example https://token.example.com */
       tokenUrl?: string;
     };
+    /**
+     * @description Credential headers, such as an API key, sent with every feed request. They are treated
+     *     as secrets: only sent to the requested origin, so a redirect to another origin is not
+     *     followed. Entries whose key is empty are ignored, but at least one header must remain.
+     *     Host and headers the HTTP client manages, such as Content-Length or Connection, are not allowed.
+     */
+    CustomHeadersAuth: {
+      /**
+       * @description Must be customHeaders
+       * @example customHeaders
+       */
+      authType?: string;
+      headers?: components['schemas']['HttpHeader'][];
+    };
+    HttpHeader: {
+      /**
+       * @description Header name
+       * @example X-API-Key
+       */
+      key: string;
+      /**
+       * @description Header value
+       * @example THE_API_KEY
+       */
+      value: string;
+    };
     FileError: {
       /** @description Possible known keywords: type, enum, format, required, minimum, maximum, pattern. */
       keyword: string;
       /** @description The JSON Pointer path to the part of the instance that failed validation. */
       instancePath: string;
       /** @description The JSON Pointer path to the part of the schema that triggered the error. */
-      schemaPath: string;
+      schemaPath?: string;
       /** @description Human-readable message describing the error. */
       message: string;
     };
+    RequestError: {
+      /**
+       * @description HTTP status code.
+       * @example 400
+       */
+      status: number;
+      /**
+       * @description HTTP status reason.
+       * @example Bad Request
+       */
+      error: string;
+      /**
+       * @description Human-readable message describing why the request was rejected.
+       * @example feedUrl is required
+       */
+      message: string;
+    };
     SystemError: {
-      /** @description Error code or identifier for the system error. Examples: HTTP_ERROR_404, PARSE_ERROR, CONNECTION_ERROR, FILE_NOT_FOUND. */
+      /** @description Error code or identifier for the system error. Examples: HTTP_ERROR_404, PARSE_ERROR, CONNECTION_ERROR, FILE_NOT_FOUND, REDIRECT_BLOCKED. */
       error: string;
       /** @description Human-readable message describing the system error. */
       message: string;
@@ -67,7 +155,6 @@ export interface components {
     GbfsFile: {
       /**
        * @description Key identifying the type of feed this is. The key MUST be the base file name defined in the spec for the corresponding feed type ( system_information for system_information.json file, station_information for station_information.json file).
-       *
        * @example gbfs
        */
       name?: string;
@@ -83,16 +170,16 @@ export interface components {
        * @example en
        */
       language?: string | null;
-      errors?: Array<components['schemas']['FileError']>;
+      errors?: components['schemas']['FileError'][];
       schema?: Record<string, never>;
       /** @description System errors that occurred while processing this file, such as fetch failures or parsing errors. These are not validation errors but rather issues that prevented proper validation. */
-      systemErrors?: Array<components['schemas']['SystemError']>;
+      systemErrors?: components['schemas']['SystemError'][];
     };
     ValidationResult: {
       summary?: {
         /** @example v1.2 */
         validatorVersion?: string;
-        files?: Array<components['schemas']['GbfsFile']>;
+        files?: components['schemas']['GbfsFile'][];
       };
     };
   };
@@ -101,13 +188,24 @@ export interface components {
   requestBodies: {
     ValidateRequestBody: {
       content: {
+        /**
+         * @example {
+         *       "feedUrl": "https://gbfs.lyft.com/gbfs/2.3/bay/gbfs.json"
+         *     }
+         */
         'application/json': {
           /** @example https://example.com/gbfs.json */
           feedUrl: string;
+          /**
+           * @description Credentials for a protected feed. authType selects the kind: basicAuth,
+           *     bearerToken, oauthClientCredentialsGrant or customHeaders. A missing or
+           *     unsupported authType, or missing fields for it, is rejected with status 400.
+           */
           auth?:
             | components['schemas']['BasicAuth']
             | components['schemas']['BearerTokenAuth']
-            | components['schemas']['OAuthClientCredentialsGrantAuth'];
+            | components['schemas']['OAuthClientCredentialsGrantAuth']
+            | components['schemas']['CustomHeadersAuth'];
         };
       };
     };
@@ -115,9 +213,5 @@ export interface components {
   headers: never;
   pathItems: never;
 }
-
 export type $defs = Record<string, never>;
-
-export type external = Record<string, never>;
-
 export type operations = Record<string, never>;

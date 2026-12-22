@@ -6,6 +6,7 @@ export type BasicAuth = components['schemas']['BasicAuth'];
 export type BearerTokenAuth = components['schemas']['BearerTokenAuth'];
 export type OAuthClientCredentialsGrantAuth =
   components['schemas']['OAuthClientCredentialsGrantAuth'];
+export type CustomHeadersAuth = components['schemas']['CustomHeadersAuth'];
 
 export type ValidateRequestBody =
   components['requestBodies']['ValidateRequestBody']['content']['application/json'];

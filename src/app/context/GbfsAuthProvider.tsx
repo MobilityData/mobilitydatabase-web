@@ -1,120 +1,82 @@
 'use client';
 
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   type BasicAuth,
   type BearerTokenAuth,
+  type CustomHeadersAuth,
   type OAuthClientCredentialsGrantAuth,
 } from '../store/gbfs-validator-reducer';
 
+/**
+ * The validator API's `auth.authType` values. It compares them exactly, so
+ * any other spelling is rejected with a 400.
+ */
 export enum AuthTypeEnum {
-  BASIC = 'BasicAuth',
-  BEARER = 'BearerTokenAuth',
-  OAUTH = 'OAuthClientCredentialsGrantAuth',
+  BASIC = 'basicAuth',
+  BEARER = 'bearerToken',
+  OAUTH = 'oauthClientCredentialsGrant',
+  CUSTOM_HEADERS = 'customHeaders',
 }
 
 export type GbfsAuthDetails =
   | BasicAuth
   | BearerTokenAuth
   | OAuthClientCredentialsGrantAuth
+  | CustomHeadersAuth
   | undefined;
 
-interface GbfsAuthContextValue {
-  auth: GbfsAuthDetails;
-  setAuth: (details: GbfsAuthDetails) => void;
+/** Credentials and the feed they were entered for. Kept in memory only. */
+interface FeedCredentials {
+  feedUrl: string;
+  details: NonNullable<GbfsAuthDetails>;
+}
+
+interface GbfsAuthActions {
+  /** Store the credentials for `feedUrl`, replacing any other feed's. */
+  setAuth: (feedUrl: string, details: GbfsAuthDetails) => void;
   clearAuth: () => void;
-  buildAuthHeaders: () => Promise<Record<string, string> | undefined>;
+}
+
+interface GbfsAuthContextValue extends GbfsAuthActions {
+  credentials: FeedCredentials | undefined;
 }
 
 const GbfsAuthContext = createContext<GbfsAuthContextValue | undefined>(
   undefined,
 );
 
-const defaultAuth: GbfsAuthDetails = undefined;
-
 export function GbfsAuthProvider({
   children,
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const [auth, setAuthState] = useState<GbfsAuthDetails>(defaultAuth);
+  const [credentials, setCredentials] = useState<FeedCredentials>();
 
-  const setAuth = (details: GbfsAuthDetails): void => {
-    setAuthState(details);
-  };
+  // Stable identities: the validator page clears credentials in an effect that
+  // depends on clearAuth. A new function per render would re-run it right after
+  // setAuth, wiping the credentials before the report page can use them.
+  const setAuth = useCallback(
+    (feedUrl: string, details: GbfsAuthDetails): void => {
+      setCredentials(details != null ? { feedUrl, details } : undefined);
+    },
+    [],
+  );
 
-  const clearAuth = (): void => {
-    setAuthState(defaultAuth);
-  };
-
-  const buildAuthHeaders = async (): Promise<
-    Record<string, string> | undefined
-  > => {
-    if (
-      auth?.authType === AuthTypeEnum.BASIC &&
-      // The RFC 7617 describes HTTP Basic Authentication doesn't prohibit the use of an empty username or password
-      (('username' in auth &&
-        auth.username != null &&
-        auth.username.trim() !== '') ||
-        ('password' in auth &&
-          auth.password != null &&
-          auth.password.trim() !== ''))
-    ) {
-      try {
-        const token = btoa(`${auth.username ?? ''}:${auth.password ?? ''}`);
-        return { Authorization: `Basic ${token}` };
-      } catch {
-        return undefined;
-      }
-    }
-    if (
-      auth?.authType === AuthTypeEnum.BEARER &&
-      'token' in auth &&
-      auth.token != null &&
-      auth.token.trim() !== ''
-    ) {
-      return { Authorization: `Bearer ${auth.token}` };
-    }
-    if (
-      auth?.authType === AuthTypeEnum.OAUTH &&
-      'clientId' in auth &&
-      'clientSecret' in auth &&
-      'tokenUrl' in auth &&
-      auth.clientId != null &&
-      auth.clientId.trim() !== '' &&
-      auth.clientSecret != null &&
-      auth.clientSecret.trim() !== '' &&
-      auth.tokenUrl != null &&
-      auth.tokenUrl.trim() !== ''
-    ) {
-      const tokenResp = await fetch(auth.tokenUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Authorization: `Basic ${btoa(
-            `${auth.clientId}:${auth.clientSecret}`,
-          )}`,
-        },
-        body: 'grant_type=client_credentials',
-        credentials: 'omit',
-      });
-      if (!tokenResp.ok) {
-        return undefined;
-      }
-      const tokenJson = await tokenResp.json();
-      const accessToken = tokenJson?.access_token ?? tokenJson?.token;
-      if (accessToken == null) {
-        return undefined;
-      }
-      const tokenType = tokenJson?.token_type ?? 'Bearer';
-      return { Authorization: `${tokenType} ${accessToken}` };
-    }
-    return undefined;
-  };
+  const clearAuth = useCallback((): void => {
+    setCredentials(undefined);
+  }, []);
 
   const value = useMemo(
-    () => ({ auth, setAuth, clearAuth, buildAuthHeaders }),
-    [auth, setAuth, clearAuth, buildAuthHeaders],
+    () => ({ credentials, setAuth, clearAuth }),
+    [credentials, setAuth, clearAuth],
   );
 
   return (
@@ -124,10 +86,20 @@ export function GbfsAuthProvider({
   );
 }
 
-export function useGbfsAuth(): GbfsAuthContextValue {
+/**
+ * `auth` is the credentials of the feed in the page's URL, or undefined when
+ * the stored ones were entered for another feed. This keeps one feed's secrets
+ * from being sent to another, e.g. after the browser's Back button, or between
+ * submitting a new feed and leaving the current report.
+ */
+export function useGbfsAuth(): GbfsAuthActions & { auth: GbfsAuthDetails } {
   const ctx = useContext(GbfsAuthContext);
+  const activeFeedUrl = useSearchParams().get('AutoDiscoveryUrl');
   if (ctx == null) {
     throw new Error('useGbfsAuth must be used within GbfsAuthProvider');
   }
-  return ctx;
+  const { credentials, setAuth, clearAuth } = ctx;
+  const auth =
+    credentials?.feedUrl === activeFeedUrl ? credentials?.details : undefined;
+  return { auth, setAuth, clearAuth };
 }
