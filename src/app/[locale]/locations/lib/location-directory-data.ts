@@ -163,13 +163,29 @@ const cachedPlace = unstable_cache(
   CACHE_OPTIONS,
 );
 
-/** The direct children with feeds of a location. */
+/**
+ * The direct children with feeds of a location. No children is stored only
+ * for a location that exists: the children are fetched in parallel with the
+ * location, so storing them for an unknown id would let any URL add entries
+ * to the data cache.
+ */
 const cachedChildren = unstable_cache(
-  async (parentLocationId: number): Promise<LocationResult[]> =>
-    await fetchLocations({
+  async (parentLocationId: number): Promise<LocationResult[]> => {
+    const children = await fetchLocations({
       ...WITH_FEEDS,
       parent_location_id: parentLocationId,
-    }),
+    });
+    if (
+      children.length === 0 &&
+      !(await scopeExists(
+        { kind: 'location', locationId: parentLocationId },
+        await getGuestGcipIdToken(),
+      ))
+    ) {
+      throw new LocationNotFoundError(String(parentLocationId));
+    }
+    return children;
+  },
   ['location-directory-children'],
   CACHE_OPTIONS,
 );
@@ -313,9 +329,10 @@ export interface LocationPageData {
 }
 
 /**
- * The location, its children and the feed page. A continent or a place is
- * fetched in parallel with its children and feeds, from the URL alone; a
- * country's id is first resolved from its code (cached).
+ * The location, its children and the feed page. A place is fetched in
+ * parallel with its children and feeds, from the URL alone; a continent's
+ * slug is first checked against the continents, and a country's id resolved
+ * from its code (both cached).
  */
 async function loadLocationPage(
   page: number,
@@ -340,13 +357,15 @@ async function loadLocationPage(
 
   if (request.kind === 'continent') {
     const { continentSlug } = request;
-    const [continents, children, feeds] = await Promise.all([
-      cachedContinents(),
+    // The slug is checked against the (cached) continents first, so an
+    // unknown slug never stores countries or feeds in the data cache.
+    const continents = await cachedContinents();
+    const location = continents.find(({ slug }) => slug === continentSlug);
+    if (location === undefined) throw new LocationNotFoundError(continentSlug);
+    const [children, feeds] = await Promise.all([
       cachedContinentCountries(continentSlug),
       fetchFeeds(offset, { kind: 'continent', continentSlug }),
     ]);
-    const location = continents.find(({ slug }) => slug === continentSlug);
-    if (location === undefined) throw new LocationNotFoundError(continentSlug);
     return {
       location,
       children,

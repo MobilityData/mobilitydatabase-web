@@ -209,8 +209,12 @@ describe('fetchLocationPage', () => {
     ]);
   });
 
-  it('is null for an unknown continent', async () => {
+  it('is null for an unknown continent, without fetching its countries or feeds', async () => {
     expect(await fetchLocationPage(1, 'continent', 'atlantis')).toBeNull();
+    expect(
+      locationQueries().filter((params) => params.continent !== undefined),
+    ).toEqual([]);
+    expect(mockSearchFeeds).not.toHaveBeenCalled();
   });
 
   it('resolves a country from its code, then its children and feeds', async () => {
@@ -328,6 +332,34 @@ describe('fetchLocationPage', () => {
     await fetchLocationPage(9, 'place', '175905');
 
     expect(mockSearchFeeds).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches no children for a location that exists', async () => {
+    mockGetLocations.mockImplementation(locationsApi({ children: [] }));
+
+    const data = await fetchLocationPage(1, 'place', '175905');
+    await fetchLocationPage(1, 'place', '175905');
+
+    expect(data?.children).toEqual([]);
+    expect(
+      locationQueries().filter(
+        (params) => params.parent_location_id !== undefined,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('never caches the children of an unknown location', async () => {
+    mockGetLocations.mockImplementation(locationsApi({ children: [] }));
+    mockSearchFeeds.mockResolvedValue(emptyFeeds);
+
+    expect(await fetchLocationPage(1, 'place', '42')).toBeNull();
+    expect(await fetchLocationPage(1, 'place', '42')).toBeNull();
+
+    expect(
+      locationQueries().filter(
+        (params) => params.parent_location_id !== undefined,
+      ),
+    ).toHaveLength(2);
   });
 
   it('never caches the empty feed page of an unknown location', async () => {
