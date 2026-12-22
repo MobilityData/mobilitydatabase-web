@@ -95,7 +95,7 @@ const SAMPLE_FEEDS: Array<{ name: string; city: string; url: string }> = [
 const AUTH_OPTIONS: Array<{ value: AuthTypeEnum; label: string }> = [
   { value: AuthTypeEnum.BASIC, label: 'Basic Auth' },
   { value: AuthTypeEnum.BEARER, label: 'Bearer Token' },
-  { value: AuthTypeEnum.OAUTH, label: 'Oauth Client Credentials Grant' },
+  { value: AuthTypeEnum.OAUTH, label: 'Oauth Client Credentials' },
   { value: AuthTypeEnum.CUSTOM_HEADERS, label: 'Custom Headers' },
 ];
 
