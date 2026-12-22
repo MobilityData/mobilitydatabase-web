@@ -1,10 +1,14 @@
 import type { UserDataset } from '../../../services/garage-service';
 import {
+  canRequestValidation,
+  DATASET_POLL_INTERVAL_MS,
   datasetBaseUrl,
+  datasetRefreshInterval,
   DATASETS_POLL_INTERVAL_MS,
   datasetsRefreshInterval,
   formatFileSize,
   isDatasetInProgress,
+  isValidationInProgress,
   UPLOAD_WINDOW_MS,
   uploadErrorKey,
   validateDatasetFile,
@@ -122,5 +126,81 @@ describe('datasetBaseUrl', () => {
         'https://storage.googleapis.com/outputs/u1/tasks/t1/manifest.json',
       ),
     ).toBe('https://storage.googleapis.com/outputs/u1/tasks/t1');
+  });
+});
+
+const validated = (
+  status: UserDataset['status'],
+  validation: UserDataset['validation'],
+): UserDataset => ({ ...dataset(status), validation });
+
+describe('isValidationInProgress', () => {
+  const created = new Date('2026-12-01T10:00:00Z').getTime();
+
+  it('is false without a validation', () => {
+    expect(isValidationInProgress(dataset('ready'), created)).toBe(false);
+  });
+
+  it.each(['pending', 'running'] as const)('is true while %s', (status) => {
+    expect(
+      isValidationInProgress(validated('ready', { status }), created),
+    ).toBe(true);
+  });
+
+  it.each(['completed', 'failed'] as const)('is false once %s', (status) => {
+    expect(
+      isValidationInProgress(validated('ready', { status }), created),
+    ).toBe(false);
+  });
+
+  it('is false when the upload it waits for can no longer arrive', () => {
+    expect(
+      isValidationInProgress(
+        validated('pending_upload', { status: 'pending' }),
+        created + UPLOAD_WINDOW_MS,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('canRequestValidation', () => {
+  it('is true when never asked for, or failed', () => {
+    expect(canRequestValidation(null)).toBe(true);
+    expect(canRequestValidation(undefined)).toBe(true);
+    expect(canRequestValidation({ status: 'failed' })).toBe(true);
+  });
+
+  it.each(['pending', 'running', 'completed'] as const)(
+    'is false when %s',
+    (status) => {
+      expect(canRequestValidation({ status })).toBe(false);
+    },
+  );
+});
+
+describe('validation polling', () => {
+  it('polls the list while a validation is under way', () => {
+    expect(
+      datasetsRefreshInterval([validated('ready', { status: 'running' })]),
+    ).toBe(DATASETS_POLL_INTERVAL_MS);
+  });
+
+  it('polls an open dataset while its validation is under way', () => {
+    expect(
+      datasetRefreshInterval(validated('ready', { status: 'pending' })),
+    ).toBe(DATASET_POLL_INTERVAL_MS);
+  });
+
+  it('leaves a converting dataset to the viewer', () => {
+    expect(
+      datasetRefreshInterval(validated('running', { status: 'pending' })),
+    ).toBe(0);
+  });
+
+  it('stops once the validation is done', () => {
+    expect(
+      datasetRefreshInterval(validated('ready', { status: 'completed' })),
+    ).toBe(0);
+    expect(datasetRefreshInterval(null)).toBe(0);
   });
 });

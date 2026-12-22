@@ -16,6 +16,14 @@ export type UploadUserDatasetResponse =
 
 export type GtfsDatasetParquet = components['schemas']['GtfsDatasetParquet'];
 
+export type UserDatasetValidation =
+  components['schemas']['UserDatasetValidation'];
+
+export type UserDatasetValidationStatus =
+  components['schemas']['UserDatasetValidationStatus'];
+
+export type GaragePreferences = components['schemas']['GaragePreferences'];
+
 /**
  * SWR cache key prefix for the current user's Garage datasets, followed by the
  * user's uid so another user signing in on the same tab never sees them.
@@ -24,6 +32,9 @@ export const GARAGE_DATASETS_SWR_KEY = 'garage-datasets';
 
 /** SWR cache key prefix for a single Garage dataset, followed by the uid and the dataset ID. */
 export const GARAGE_DATASET_SWR_KEY = 'garage-dataset';
+
+/** SWR cache key prefix for the current user's Garage preferences, followed by the uid. */
+export const GARAGE_PREFERENCES_SWR_KEY = 'garage-preferences';
 
 /** A failed Garage API call, with the HTTP status the API answered. */
 export class GarageApiError extends Error {
@@ -91,22 +102,77 @@ export const getUserDataset = async (
 
 /**
  * Create a dataset for a file and get the signed URL to upload it to. The
- * dataset stays `pending_upload` until `uploadDatasetFile` finishes.
+ * dataset stays `pending_upload` until `uploadDatasetFile` finishes. With
+ * `validate` left out, the user's `auto_validate` preference decides whether
+ * it is also validated.
  */
 export const createUserDatasetUpload = async (
   filename: string,
   sizeBytes: number,
+  validate?: boolean,
 ): Promise<UploadUserDatasetResponse> => {
   const headers = await authHeaders();
   const { data, error, response } = await garageClient.POST(
     '/v1/garage/datasets:upload',
     {
-      body: { filename, size_bytes: sizeBytes },
+      body: { filename, size_bytes: sizeBytes, validate },
       headers,
     },
   );
   if (error !== undefined || data === undefined) {
     throw new GarageApiError('Failed to create dataset', response.status);
+  }
+  return data;
+};
+
+/**
+ * Validate one of the current user's datasets with the GTFS validator, in the
+ * background, and resolve to the dataset with its `validation`. Does nothing
+ * when it is being validated, or already has a report from the current
+ * validator version.
+ */
+export const validateUserDataset = async (id: string): Promise<UserDataset> => {
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.POST(
+    '/v1/garage/datasets/{id}:validate',
+    {
+      params: { path: { id } },
+      headers,
+    },
+  );
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError('Failed to validate dataset', response.status);
+  }
+  return data;
+};
+
+/**
+ * The current user's Garage preferences. A preference not available to the
+ * user is left out: without `auto_validate`, validation is not offered.
+ */
+export const getGaragePreferences = async (): Promise<GaragePreferences> => {
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.GET(
+    '/v1/garage/preferences',
+    { headers },
+  );
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError('Failed to retrieve preferences', response.status);
+  }
+  return data;
+};
+
+/** Set the Garage preferences given, and resolve to all of them. */
+export const updateGaragePreferences = async (
+  preferences: GaragePreferences,
+): Promise<GaragePreferences> => {
+  const headers = await authHeaders();
+  const { data, error, response } = await garageClient.PATCH(
+    '/v1/garage/preferences',
+    { body: preferences, headers },
+  );
+  if (error !== undefined || data === undefined) {
+    throw new GarageApiError('Failed to update preferences', response.status);
   }
   return data;
 };

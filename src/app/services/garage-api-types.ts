@@ -41,7 +41,9 @@ export interface paths {
      *     `size_bytes`.
      *
      *     The dataset starts as `pending_upload`, and its conversion starts on its own once the upload finishes.
-     *     Follow its status with `GET /v1/garage/datasets/{id}`. If the upload URL expires before the upload
+     *     Follow its status with `GET /v1/garage/datasets/{id}`. When `validate` is true, the dataset is also
+     *     validated once uploaded, alongside the conversion; see `validation`. When `validate` is not given, the
+     *     user's `auto_validate` preference decides. If the upload URL expires before the upload
      *     finishes, delete the dataset and call this endpoint again.
      *
      *     The upload URL cannot replace a file once it is uploaded. A failed upload can be retried with the same
@@ -52,6 +54,56 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/v1/garage/datasets/{id}:validate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The dataset's ID. */
+        id: components['parameters']['dataset_id'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Validate a dataset
+     * @description Validates one of the user's datasets with the GTFS validator, in the background. Follow it with
+     *     `GET /v1/garage/datasets/{id}` until `validation.status` is `completed` or `failed`. Does nothing when the
+     *     dataset already has a report from the current validator version, or is being validated. A dataset still
+     *     waiting for its upload is validated once the upload finishes.
+     */
+    post: operations['validateUserDataset'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/garage/preferences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the user's Garage preferences
+     * @description Returns the user's Garage preferences. A preference that is not available to the user is left out.
+     */
+    get: operations['getGaragePreferences'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update the user's Garage preferences
+     * @description Sets the preferences given and leaves the others unchanged. Returns all of the user's Garage preferences.
+     */
+    patch: operations['updateGaragePreferences'];
     trace?: never;
   };
   '/v1/garage/datasets/{id}': {
@@ -178,6 +230,53 @@ export interface components {
        *     is `ready`; never set in the dataset list.
        */
       files?: components['schemas']['UserDatasetFiles'];
+      /** @description The dataset's validation with the GTFS validator. Null when it was never asked for. */
+      validation?: components['schemas']['UserDatasetValidation'] | null;
+    };
+    /**
+     * @description The validation of a dataset with the GTFS validator. The report URLs are public and set when the status is
+     *     `completed`: anyone with a URL can read the report until the dataset expires.
+     */
+    UserDatasetValidation: {
+      status: components['schemas']['UserDatasetValidationStatus'];
+      /**
+       * @description The version of the GTFS validator that wrote the report. Set when the status is `completed`.
+       * @example 9.0.1
+       */
+      validator_version?: string | null;
+      /**
+       * Format: uri
+       * @description URL of the validation report in JSON. Set when the status is `completed`.
+       */
+      report_json_url?: string | null;
+      /**
+       * Format: uri
+       * @description URL of the validation report in HTML. Set when the status is `completed`.
+       */
+      report_html_url?: string | null;
+      /** @description Why the validation failed. Set when the status is `failed`. */
+      error?: string | null;
+    };
+    /**
+     * @description Where the validation stands:
+     *     * `pending` - waiting for the dataset's upload to finish, or for the validation to start.
+     *     * `running` - being validated.
+     *     * `completed` - validated; its reports can be read.
+     *     * `failed` - the validation failed and will not be retried; see `error`. Asking again starts a new one.
+     * @enum {string}
+     */
+    UserDatasetValidationStatus: 'pending' | 'running' | 'completed' | 'failed';
+    /**
+     * @description The user's Garage preferences. A preference that is not available to the user is left out of a response,
+     *     and cannot be set.
+     */
+    GaragePreferences: {
+      /**
+       * @description Whether each dataset the user uploads is validated with the GTFS validator, unless the upload says
+       *     otherwise. Defaults to false.
+       * @example false
+       */
+      auto_validate?: boolean;
     };
     /**
      * @description Where the dataset stands:
@@ -202,6 +301,12 @@ export interface components {
        * @example 10485760
        */
       size_bytes: number;
+      /**
+       * @description Whether to validate the dataset with the GTFS validator once it is uploaded. When not given, the user's
+       *     `auto_validate` preference decides.
+       * @example true
+       */
+      validate?: boolean;
     };
     /** @description The created dataset and the upload to perform. */
     UploadUserDatasetResponse: {
@@ -437,6 +542,110 @@ export interface operations {
       422: components['responses']['UnprocessableEntity'];
     };
   };
+  validateUserDataset: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The dataset's ID. */
+        id: components['parameters']['dataset_id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The dataset, with its `validation`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserDataset'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description The validation could not be started. Nothing was queued; ask again later. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  getGaragePreferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The user's Garage preferences. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GaragePreferences'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  updateGaragePreferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GaragePreferences'];
+      };
+    };
+    responses: {
+      /** @description The user's Garage preferences, after the update. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GaragePreferences'];
+        };
+      };
+      /** @description A preference was given a value of the wrong type. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      /**
+       * @description This feature is not available to the user, or one of the preferences given is not available to the
+       *     user.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      422: components['responses']['UnprocessableEntity'];
+    };
+  };
   getUserDataset: {
     parameters: {
       query?: never;
@@ -540,6 +749,15 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['GtfsDatasetNotFound'];
+      /** @description The conversion could not be started. Nothing was queued; ask again later. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
     };
   };
 }

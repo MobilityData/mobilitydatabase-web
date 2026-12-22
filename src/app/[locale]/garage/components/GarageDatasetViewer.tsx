@@ -17,6 +17,7 @@ import {
   getGtfsDatasetReportUrl,
   getUserDataset,
   type UserDataset,
+  validateUserDataset,
 } from '../../../services/garage-service';
 import {
   catalogDatasetState,
@@ -25,6 +26,11 @@ import {
 } from '../lib/datasetState';
 import { DATASET_POLL_INTERVAL_MS } from '../lib/garageDatasets';
 import { garageQualityOptions } from '../lib/qualityOptions';
+import { useGaragePreferences } from '../lib/useGaragePreferences';
+import {
+  type UserValidationMessages,
+  userValidationPort,
+} from '../lib/validationPort';
 
 export type GarageDatasetKind = 'user' | 'catalog';
 
@@ -90,6 +96,17 @@ export default function GarageDatasetViewer({
   onUserDataset,
 }: GarageDatasetViewerProps): React.ReactElement {
   const t = useTranslations('garage.viewer');
+  const tValidation = useTranslations('garage.validation');
+  const validationMessages: UserValidationMessages = React.useMemo(
+    () => ({
+      queued: tValidation('queued'),
+      validating: tValidation('validating'),
+      notAvailable: tValidation('notAvailable'),
+      failed: tValidation('failed'),
+      latestVersion: tValidation('latestVersion'),
+    }),
+    [tValidation],
+  );
   const container = React.useRef<HTMLDivElement>(null);
   const notFound = t('notFound');
   const failed = t('failed');
@@ -97,6 +114,10 @@ export default function GarageDatasetViewer({
   const {
     flags: { isGarageQualityEnabled },
   } = useUserFeatureFlags();
+  const { canValidate, isLoaded: preferencesLoaded } = useGaragePreferences();
+  // A user's dataset waits for the preferences, so the viewer mounts once,
+  // with or without validation.
+  const waitForPreferences = kind === 'user' && !preferencesLoaded;
   const { mode } = useTheme();
   // Read at mount only: a later toggle goes through `setTheme` below, so the
   // viewer keeps its state instead of mounting again.
@@ -112,7 +133,7 @@ export default function GarageDatasetViewer({
 
   React.useEffect(() => {
     const host = container.current;
-    if (host == null) {
+    if (host == null || waitForPreferences) {
       return;
     }
     // `mountDataset` clears its root on destroy. Under StrictMode the
@@ -137,7 +158,25 @@ export default function GarageDatasetViewer({
       quality: garageQualityOptions(
         kind,
         isGarageQualityEnabled,
-        async () => await getGtfsDatasetReportUrl(datasetId),
+        kind === 'catalog'
+          ? async () => await getGtfsDatasetReportUrl(datasetId)
+          : async () =>
+              (await getUserDataset(datasetId))?.validation?.report_json_url ??
+              null,
+        fetch,
+        kind === 'user' && canValidate
+          ? userValidationPort({
+              getDataset: async () => await getUserDataset(datasetId),
+              validate: async () => await validateUserDataset(datasetId),
+              available: async () => true,
+              onDataset: (dataset) => {
+                if (!cancelled) {
+                  onUserDatasetRef.current?.(dataset);
+                }
+              },
+              messages: validationMessages,
+            })
+          : undefined,
       ),
       dataset: datasetProvider(
         kind,
@@ -190,6 +229,9 @@ export default function GarageDatasetViewer({
     failed,
     uploadMissing,
     isGarageQualityEnabled,
+    validationMessages,
+    waitForPreferences,
+    canValidate,
   ]);
 
   React.useEffect(() => {

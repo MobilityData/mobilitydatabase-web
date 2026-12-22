@@ -1,4 +1,4 @@
-import type { QualityOptions } from 'gtfs-garage-web';
+import type { QualityOptions, ValidationPort } from 'gtfs-garage-web';
 import { garageQualityOptions } from './qualityOptions';
 
 const REPORT = { notices: [] };
@@ -24,9 +24,24 @@ describe('garageQualityOptions', () => {
     ).toBeUndefined();
   });
 
-  it('leaves Quality out of user datasets', () => {
+  it('leaves Quality out of user datasets that cannot be validated', () => {
     expect(
       garageQualityOptions('user', true, async () => 'https://x/r.json'),
+    ).toBeUndefined();
+  });
+
+  it('gives a user dataset its validation', () => {
+    const validation = {} as unknown as ValidationPort;
+    expect(
+      garageQualityOptions('user', true, async () => null, fetch, validation),
+    ).toMatchObject({ tours: true, validation });
+  });
+
+  it('leaves the validation out of catalog datasets', () => {
+    const validation = {} as unknown as ValidationPort;
+    expect(
+      garageQualityOptions('catalog', true, async () => null, fetch, validation)
+        ?.validation,
     ).toBeUndefined();
   });
 

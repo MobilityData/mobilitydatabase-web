@@ -7,6 +7,7 @@ import {
   Alert,
   Button,
   Box,
+  FormControlLabel,
   IconButton,
   Link,
   Snackbar,
@@ -16,6 +17,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Switch,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -29,6 +31,7 @@ import {
   GARAGE_DATASET_SWR_KEY,
   GARAGE_DATASETS_SWR_KEY,
   type UserDataset,
+  validateUserDataset,
 } from '../../services/garage-service';
 import { formatDateShort } from '../../utils/date';
 import { GARAGE_TARGET } from '../../constants/Navigation';
@@ -36,7 +39,9 @@ import DatasetInfoButton from './components/DatasetInfoButton';
 import DatasetStatusChip from './components/DatasetStatusChip';
 import DeleteDatasetDialog from './components/DeleteDatasetDialog';
 import UploadDatasetDialog from './components/UploadDatasetDialog';
+import ValidationStatusChip from './components/ValidationStatusChip';
 import { datasetsRefreshInterval } from './lib/garageDatasets';
+import { useGaragePreferences } from './lib/useGaragePreferences';
 
 export default function GarageDatasets(): React.ReactElement {
   const t = useTranslations('garage');
@@ -62,9 +67,31 @@ export default function GarageDatasets(): React.ReactElement {
   const [selected, setSelected] = React.useState<UserDataset | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [validatingId, setValidatingId] = React.useState<string | null>(null);
+  const { preferences, canValidate, setAutoValidate } = useGaragePreferences();
 
   const datasetHref = (id: string): string =>
     `${GARAGE_TARGET}/${encodeURIComponent(id)}`;
+
+  const handleValidate = (id: string): void => {
+    setValidatingId(id);
+    validateUserDataset(id)
+      .then(async (validated) => {
+        await mutate(
+          (current) =>
+            (current ?? []).map((dataset) =>
+              dataset.id === id ? validated : dataset,
+            ),
+          { revalidate: false },
+        );
+      })
+      .catch(() => {
+        setActionError(t('validation.validateError'));
+      })
+      .finally(() => {
+        setValidatingId((current) => (current === id ? null : current));
+      });
+  };
 
   const handleDelete = (): void => {
     if (selected === null) {
@@ -142,6 +169,37 @@ export default function GarageDatasets(): React.ReactElement {
           </Alert>
         </Snackbar>
 
+        {canValidate && (
+          <FormControlLabel
+            sx={{ mb: 1 }}
+            control={
+              <Switch
+                checked={preferences?.auto_validate === true}
+                onChange={(event) => {
+                  setAutoValidate(event.target.checked).catch(() => {
+                    setActionError(t('validation.autoValidateError'));
+                  });
+                }}
+                inputProps={{ 'aria-describedby': 'garage-auto-validate-hint' }}
+                data-testid='garageAutoValidateSwitch'
+              />
+            }
+            label={
+              <>
+                {t('validation.autoValidate')}
+                <Typography
+                  id='garage-auto-validate-hint'
+                  component='span'
+                  variant='body2'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
+                  {t('validation.autoValidateHint')}
+                </Typography>
+              </>
+            }
+          />
+        )}
         {loadError !== undefined && (
           <Alert severity='error' sx={{ mb: 2 }}>
             {t('loadError')}
@@ -161,6 +219,13 @@ export default function GarageDatasets(): React.ReactElement {
                     {t('columns.status')}
                   </Typography>
                 </TableCell>
+                {canValidate && (
+                  <TableCell sx={{ width: 150 }}>
+                    <Typography fontWeight={600}>
+                      {t('columns.validation')}
+                    </Typography>
+                  </TableCell>
+                )}
                 <TableCell sx={{ width: 130 }}>
                   <Typography fontWeight={600}>
                     {t('columns.expires')}
@@ -196,6 +261,17 @@ export default function GarageDatasets(): React.ReactElement {
                   <TableCell>
                     <DatasetStatusChip dataset={dataset} />
                   </TableCell>
+                  {canValidate && (
+                    <TableCell>
+                      {dataset.validation != null ? (
+                        <ValidationStatusChip validation={dataset.validation} />
+                      ) : (
+                        <Typography variant='body2' color='text.secondary'>
+                          {t('validation.none')}
+                        </Typography>
+                      )}
+                    </TableCell>
+                  )}
                   <TableCell>
                     {dataset.expires_at != null
                       ? formatDateShort(dataset.expires_at)
@@ -209,7 +285,17 @@ export default function GarageDatasets(): React.ReactElement {
                         gap: 0.5,
                       }}
                     >
-                      <DatasetInfoButton dataset={dataset} />
+                      <DatasetInfoButton
+                        dataset={dataset}
+                        onValidate={
+                          canValidate
+                            ? () => {
+                                handleValidate(dataset.id);
+                              }
+                            : undefined
+                        }
+                        isValidating={validatingId === dataset.id}
+                      />
                       <Tooltip title={t('delete')}>
                         <IconButton
                           color='error'
@@ -233,7 +319,7 @@ export default function GarageDatasets(): React.ReactElement {
               ))}
               {datasets?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} align='center'>
+                  <TableCell colSpan={canValidate ? 5 : 4} align='center'>
                     <Typography color='text.secondary' sx={{ py: 4 }}>
                       {t('empty')}
                     </Typography>
@@ -256,6 +342,8 @@ export default function GarageDatasets(): React.ReactElement {
 
         <UploadDatasetDialog
           open={uploadOpen}
+          canValidate={canValidate}
+          validateByDefault={preferences?.auto_validate === true}
           onClose={() => {
             setUploadOpen(false);
           }}
