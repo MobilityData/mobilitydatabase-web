@@ -1,6 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import {
   type BasicAuth,
   type BearerTokenAuth,
@@ -45,13 +51,16 @@ export function GbfsAuthProvider({
 }): React.ReactElement {
   const [auth, setAuthState] = useState<GbfsAuthDetails>(defaultAuth);
 
-  const setAuth = (details: GbfsAuthDetails): void => {
+  // Stable identities: the validator page clears credentials in an effect that
+  // depends on clearAuth. A new function per render would re-run it right after
+  // setAuth, wiping the credentials before the report page can use them.
+  const setAuth = useCallback((details: GbfsAuthDetails): void => {
     setAuthState(details);
-  };
+  }, []);
 
-  const clearAuth = (): void => {
+  const clearAuth = useCallback((): void => {
     setAuthState(defaultAuth);
-  };
+  }, []);
 
   const value = useMemo(
     () => ({ auth, setAuth, clearAuth }),
